@@ -27,14 +27,17 @@ During the runs this folder did not exist in the repository. dev-orchestra worke
 
 Requires Node.js 26 and dev-orchestra installed in Claude Code. Results vary from run to run because the models are not deterministic.
 
+Make the work copies outside this repository, so that dev-orchestra cannot see `benchmark/`. Run these from the repository root.
+
 ```bash
 # A work copy for T1 (T2 and T3 the same way)
-mkdir run-t1 && git archive base | tar -x -C run-t1
-cd run-t1 && git init -q -b main && git add -A && git commit -qm "Start of T1" && npm ci
+mkdir ../run-t1 && git archive base | tar -x -C ../run-t1
+cd ../run-t1 && git init -q -b main && git add -A && git commit -qm "Start of T1" && npm ci
 
-# T4 starts from the T1 reference solution
-mkdir run-t4 && git archive base | tar -x -C run-t4
-cd run-t4 && git apply ../benchmark/solutions/t1.patch && git init -q -b main && git add -A && git commit -qm "Start of T4" && npm ci
+# T4 starts from the T1 reference solution. Run `git init` before `git apply`:
+# inside another repository, `git apply` silently skips the paths outside the current folder.
+mkdir ../run-t4 && git archive base | tar -x -C ../run-t4
+cd ../run-t4 && git init -q -b main && git apply ../room-booking-bench/benchmark/solutions/t1.patch && git add -A && git commit -qm "Start of T4" && npm ci
 ```
 
 Use the preset `standard` (`dev-orchestra config setup --preset standard`), give the request in `tasks/TN.md` to Claude Code as `/dev-orchestra:dev-orchestra <request>`, approve the plan, and for T4 answer the questions from the true spec. `records/run.sh` is the script used for the runs (`claude -p`, `--permission-mode acceptEdits`).
@@ -42,5 +45,5 @@ Use the preset `standard` (`dev-orchestra config setup --preset standard`), give
 Then run the hidden tests against the work copy:
 
 ```bash
-benchmark/scripts/acceptance.sh <work copy> t1 --reporter=verbose
+benchmark/scripts/acceptance.sh ../run-t1 t1 --reporter=verbose
 ```
