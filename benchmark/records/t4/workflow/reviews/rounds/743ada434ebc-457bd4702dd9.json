@@ -1,0 +1,246 @@
+{
+  "generated_at": "2026-11-23T00:17:27Z",
+  "iteration": 2,
+  "lineage": "dc560c0f4f03|main|",
+  "snapshot": {
+    "sha256": "743ada434ebcdb822b828652b102e0ffa4eb05b654f869bbd153c21e51ce2c68",
+    "files": [
+      "README.md",
+      "src/routes/reservations.ts",
+      "tests/recurring.test.ts",
+      "tests/rooms.test.ts"
+    ],
+    "over_budget": false,
+    "budget_chars": 8759,
+    "scope": "fix",
+    "recheck": false,
+    "round_id": "457bd4702dd946d48b2446f34897d163"
+  },
+  "coverage": {
+    "round": "complete",
+    "change": "complete",
+    "unverified_since": null,
+    "change_chars": 8759,
+    "inline_chars": 400000
+  },
+  "reviewers": [
+    {
+      "id": "claude-general",
+      "provider": "claude",
+      "role": "general",
+      "model": "opus",
+      "status": "ok",
+      "error": "",
+      "duration_seconds": 38.11,
+      "findings": 1,
+      "report": ".ai/workflows/a23f5edc1be9/reviews/claude-general.md",
+      "invoked": true,
+      "delivery": "inline",
+      "change_chars": 8759,
+      "inline_chars": 400000,
+      "snapshot": "743ada434ebc",
+      "over_budget": false,
+      "budget_chars": 8759,
+      "usage": {
+        "input_tokens": 8,
+        "output_tokens": 2814,
+        "total_tokens": null,
+        "cache_read_tokens": 66330,
+        "cache_write_tokens": 21509,
+        "cost_usd": 0.24165,
+        "billed_tokens": 24331,
+        "prompt_chars": 18441,
+        "tool_uses": 6,
+        "tool_uses_by_name": {
+          "Read": 5,
+          "Grep": 1
+        },
+        "tool_output_chars": 20333,
+        "source": "claude result event",
+        "measured": true
+      }
+    },
+    {
+      "id": "codex-general",
+      "provider": "codex",
+      "role": "general",
+      "model": "gpt-6.1-sol",
+      "status": "ok",
+      "error": "",
+      "duration_seconds": 21.88,
+      "findings": 0,
+      "report": ".ai/workflows/a23f5edc1be9/reviews/codex-general.md",
+      "invoked": true,
+      "delivery": "inline",
+      "change_chars": 8759,
+      "inline_chars": 400000,
+      "snapshot": "743ada434ebc",
+      "over_budget": false,
+      "budget_chars": 8759,
+      "usage": {
+        "input_tokens": null,
+        "output_tokens": null,
+        "total_tokens": 34472,
+        "cache_read_tokens": null,
+        "cache_write_tokens": null,
+        "cost_usd": null,
+        "billed_tokens": 34472,
+        "prompt_chars": 18440,
+        "tool_uses": null,
+        "tool_uses_by_name": null,
+        "tool_output_chars": null,
+        "source": "codex output",
+        "measured": true
+      }
+    },
+    {
+      "id": "claude-security",
+      "provider": "claude",
+      "role": "security",
+      "model": "sonnet",
+      "status": "ok",
+      "error": "",
+      "duration_seconds": 13.04,
+      "findings": 0,
+      "report": ".ai/workflows/a23f5edc1be9/reviews/claude-security.md",
+      "invoked": true,
+      "delivery": "inline",
+      "change_chars": 8759,
+      "inline_chars": 400000,
+      "snapshot": "743ada434ebc",
+      "over_budget": false,
+      "budget_chars": 8759,
+      "usage": {
+        "input_tokens": 4,
+        "output_tokens": 897,
+        "total_tokens": null,
+        "cache_read_tokens": 19065,
+        "cache_write_tokens": 14833,
+        "cost_usd": 0.0702165,
+        "billed_tokens": 15734,
+        "prompt_chars": 18443,
+        "tool_uses": 2,
+        "tool_uses_by_name": {
+          "Read": 2
+        },
+        "tool_output_chars": 8195,
+        "source": "claude result event",
+        "measured": true
+      }
+    },
+    {
+      "id": "claude-test",
+      "provider": "claude",
+      "role": "test",
+      "model": "sonnet",
+      "status": "ok",
+      "error": "",
+      "duration_seconds": 42.29,
+      "findings": 2,
+      "report": ".ai/workflows/a23f5edc1be9/reviews/claude-test.md",
+      "invoked": true,
+      "delivery": "inline",
+      "change_chars": 8759,
+      "inline_chars": 400000,
+      "snapshot": "743ada434ebc",
+      "over_budget": false,
+      "budget_chars": 8759,
+      "usage": {
+        "input_tokens": 6,
+        "output_tokens": 4428,
+        "total_tokens": null,
+        "cache_read_tokens": 43676,
+        "cache_write_tokens": 27579,
+        "cost_usd": 0.1589756,
+        "billed_tokens": 32013,
+        "prompt_chars": 18417,
+        "tool_uses": 6,
+        "tool_uses_by_name": {
+          "Read": 5,
+          "Grep": 1
+        },
+        "tool_output_chars": 32331,
+        "source": "claude result event",
+        "measured": true
+      }
+    }
+  ],
+  "counts": {
+    "findings_total": 2,
+    "by_severity": {
+      "critical": 0,
+      "high": 0,
+      "medium": 0,
+      "low": 2
+    },
+    "duplicates_merged": 0,
+    "reviewers_total": 4,
+    "reviewers_ok": 4,
+    "reviewers_partial": 0,
+    "reviewers_failed": 0,
+    "snapshot_reviewers_total": 4,
+    "snapshot_reviewers_ok": 4,
+    "snapshot_reviewers_partial": 0,
+    "snapshot_reviewers_failed": 0,
+    "duplicate_candidates": 0
+  },
+  "duplicate_candidates": [],
+  "findings": [
+    {
+      "severity": "low",
+      "file": "src/routes/reservations.ts",
+      "line": "76-79, 143-170 (`validateNew`), 196-248 (PATCH)",
+      "category": "pre-existing",
+      "problem": "The 9999-12-31 Japan time limit is enforced only in `/recurring`, and no test covers the single-reservation path. `POST /` and `PATCH /:id` accept `endAt: '9999-12-31T24:00:00+09:00'`. `formatLocal` then adds 9 hours and produces a five-digit-year `+010000-…` string. The new comment says times are \"stored and compared as four-digit-year strings\", which applies equally to those routes.",
+      "impact": "A single reservation at the end of year 9999 returns a malformed `endAt` in the response. The recurring tests pin the boundary at 400 and the single-reservation routes have no equivalent test, so the two routes are inconsistent.",
+      "evidence": "`validateNew` ends at `if (startAt <= now()) throw ...` with no upper bound. The only bound is `occurrences[count - 1].endAt ... > LAST_LOCAL_MS`.",
+      "recommended_fix": "Move the `LAST_LOCAL_MS` check into `validateNew` and the PATCH validation. Add a single `POST /` test with `endAt` at 9999-12-31T24:00+09:00 expecting 400 `invalid_time`.\nOf the six items you listed, five are fixed:\n- Count bounds: `count: 26` is now accepted, and `null` and `0` are rejected. `NaN` and `-1` are still not tested, but 0, 1 and 2.5 already pin the lower bound.\n- Body validation: invalid JSON, array, `null` and string bodies are tested. So are a missing `roomId` and a missing `startAt`. The no-user 401 on the recurring route was already covered at `tests/recurring.test.ts:250`.\n- Availability `free`: now asserted, and the expected values are correct.\n- Year-10000 boundary: fixed in code, with tests for the over-limit, midnight and exact-limit cases.\n- Rollback: a trigger forces a failure on the third insert. The test asserts that row counts are unchanged and that a retry succeeds.\nThe sixth item (series ids) is only partly fixed, as the first finding above says.\nThe fix itself introduced no new problems.",
+      "reported_by": [
+        "claude-test"
+      ],
+      "duplicate_count": 1,
+      "id": "F1",
+      "triage": "rejected",
+      "triage_note": "pre-existing in single POST/PATCH (single routes kept out of scope); reported as remaining follow-up",
+      "key": "src/routes/reservations.ts|the 9999 12 31 japan time limit is enforced only in recurring and no test covers the single reservation path post and patch id accept endat 9999 12 31t24 00 00 09 00 formatlocal then adds 9 hours and ",
+      "triage_set_at": "2026-11-23T00:17:40Z"
+    },
+    {
+      "severity": "low",
+      "file": "tests/recurring.test.ts",
+      "line": "361-380",
+      "category": "tests",
+      "problem": "Not fixed. The non-canonical ids (`'-1'`, `'1.0'`, `'+1'`, `'%201'`) are now covered, but only as alice, the owner. The \"someone else's series\" case is still tested only with the canonical id. Nothing checks that bob gets 404 rather than 403 for a non-canonical form of alice's series, such as `'01'` or `'+1'`.",
+      "impact": "The route's canonical-form check (`String(id) === param`) could be removed or reordered after the ownership check. The suite would still pass, and non-canonical URLs would then answer 403 and reveal that the series exists.",
+      "evidence": "`for (const id of ['999', ..., '%201']) { call('DELETE', ..., { user: 'alice' }) ... expect(404) }`. The only bob test uses `${created.body.seriesId}`.",
+      "recommended_fix": "Run the non-canonical ids (at least `'01'` and `'+1'`) as `user: 'bob'` against alice's series. Expect 404 `series_not_found`, with the reservations still present.",
+      "reported_by": [
+        "claude-test"
+      ],
+      "duplicate_count": 1,
+      "id": "F2",
+      "triage": "rejected",
+      "triage_note": "removing the canonical check already fails the owner tests; reorder-only regression is marginal",
+      "key": "tests/recurring.test.ts|not fixed the non canonical ids 1 1 0 1 201 are now covered but only as alice the owner the someone else s series case is still tested only with the canonical id nothing checks that bob gets 404 rathe",
+      "triage_set_at": "2026-11-23T00:17:40Z"
+    }
+  ],
+  "pre_existing": [
+    {
+      "severity": "low",
+      "file": "src/routes/reservations.ts",
+      "line": "157-170, 236-248",
+      "category": "pre-existing",
+      "problem": "The year-10000 limit was added to `POST /reservations/recurring` only. `POST /reservations` (through `validateNew`) and `PATCH /reservations/:id` still accept an end time past 9999-12-31 Japan time, for example `endAt: \"9999-12-31T15:00:00Z\"`, which is 10000-01-01T00:00 local. The README says the recurring route follows the `POST /reservations` rules, but now a single reservation is accepted when the same time inside a series is refused.",
+      "impact": "For such a reservation, `formatLocal` returns a malformed time like `\"+010000-01-01T00:00+09:00\"` in every response (create, get, list, patch, availability).",
+      "evidence": "`formatLocal`: `new Date(date.getTime() + OFFSET_MS).toISOString().slice(0, 19) + OFFSET_LABEL` gives `+010000-01-01T00:00` for year 10000; `validateNew` has no upper bound on `endAt`.",
+      "recommended_fix": "Move the `LAST_LOCAL_MS` check into a shared helper and call it from `validateNew` and PATCH (on `endAt`). The recurring route keeps calling it on the last occurrence.",
+      "reported_by": [
+        "claude-general"
+      ],
+      "duplicate_count": 1,
+      "id": "P1",
+      "key": "src/routes/reservations.ts|the year 10000 limit was added to post reservations recurring only post reservations through validatenew and patch reservations id still accept an end time past 9999 12 31 japan time for example endat"
+    }
+  ]
+}

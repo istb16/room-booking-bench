@@ -1,0 +1,1003 @@
+diff --git a/src/lib/errors.ts b/src/lib/errors.ts
+index 070e904..6435932 100644
+--- a/src/lib/errors.ts
++++ b/src/lib/errors.ts
+@@ -1,11 +1,12 @@
+-import type { ContentfulStatusCode } from 'hono/utils/http-status';
++/** HTTP status codes an `HttpError` can carry. */
++export type ErrorStatus = 400 | 401 | 403 | 404 | 409;
+ 
+ /** An error that becomes a JSON error response: `{ "error": { "code", "message" } }`. */
+ export class HttpError extends Error {
+-  readonly status: ContentfulStatusCode;
++  readonly status: ErrorStatus;
+   readonly code: string;
+ 
+-  constructor(status: ContentfulStatusCode, code: string, message: string) {
++  constructor(status: ErrorStatus, code: string, message: string) {
+     super(message);
+     this.status = status;
+     this.code = code;
+diff --git a/src/repositories/reservations.ts b/src/repositories/reservations.ts
+index 436d804..758e471 100644
+--- a/src/repositories/reservations.ts
++++ b/src/repositories/reservations.ts
+@@ -18,3 +18,50 @@ export function findForRoomBetween(db: Db, roomId: number, from: Date, to: Date)
+     .prepare('SELECT * FROM reservations WHERE room_id = ? AND start_at >= ? AND start_at < ? ORDER BY start_at')
+     .all(roomId, from.toISOString(), to.toISOString()) as unknown as ReservationRow[];
+ }
++
++/** A user's reservations that end after `after`, soonest first. */
++export function findUpcomingForUser(db: Db, userId: string, after: Date): ReservationRow[] {
++  return db
++    .prepare('SELECT * FROM reservations WHERE user_id = ? AND end_at > ? ORDER BY start_at')
++    .all(userId, after.toISOString()) as unknown as ReservationRow[];
++}
++
++export function findById(db: Db, id: number | bigint): ReservationRow | undefined {
++  return db.prepare('SELECT * FROM reservations WHERE id = ?').get(id) as unknown as ReservationRow | undefined;
++}
++
++export function roomExists(db: Db, roomId: number): boolean {
++  return db.prepare('SELECT id FROM rooms WHERE id = ?').get(roomId) !== undefined;
++}
++
++/** Whether another reservation of the room overlaps [startAt, endAt). Touching ends are fine. */
++export function existsOverlapping(db: Db, roomId: number, startAt: Date, endAt: Date): boolean {
++  return (
++    db
++      .prepare('SELECT id FROM reservations WHERE room_id = ? AND start_at < ? AND end_at > ? LIMIT 1')
++      .get(roomId, endAt.toISOString(), startAt.toISOString()) !== undefined
++  );
++}
++
++export function insert(
++  db: Db,
++  values: { roomId: number; userId: string; title: string; startAt: Date; endAt: Date; createdAt: Date },
++): number | bigint {
++  const result = db
++    .prepare(
++      'INSERT INTO reservations (room_id, user_id, title, start_at, end_at, created_at) VALUES (?, ?, ?, ?, ?, ?)',
++    )
++    .run(
++      values.roomId,
++      values.userId,
++      values.title,
++      values.startAt.toISOString(),
++      values.endAt.toISOString(),
++      values.createdAt.toISOString(),
++    );
++  return result.lastInsertRowid;
++}
++
++export function deleteById(db: Db, id: number): void {
++  db.prepare('DELETE FROM reservations WHERE id = ?').run(id);
++}
+diff --git a/src/routes/reservations.ts b/src/routes/reservations.ts
+index 0c5ffdb..5fd273a 100644
+--- a/src/routes/reservations.ts
++++ b/src/routes/reservations.ts
+@@ -2,11 +2,14 @@ import { Hono } from 'hono';
+ import type { Env } from '../auth.ts';
+ import type { Db } from '../db.ts';
+ import { HttpError } from '../lib/errors.ts';
+-import { formatLocal, isQuarterHour, parseInstant } from '../lib/time.ts';
++import { formatLocal } from '../lib/time.ts';
+ import type { ReservationRow } from '../repositories/reservations.ts';
+-
+-const MAX_TITLE_LENGTH = 100;
+-const MAX_DURATION_MS = 8 * 60 * 60 * 1000;
++import {
++  cancelReservation,
++  createReservation,
++  getReservation,
++  listUpcoming,
++} from '../services/reservations.ts';
+ 
+ function toResponse(row: ReservationRow) {
+   return {
+@@ -24,88 +27,29 @@ export function reservationRoutes(db: Db, now: () => Date) {
+ 
+   // The current user's reservations that have not ended yet, soonest first.
+   app.get('/', (c) => {
+-    const rows = db
+-      .prepare('SELECT * FROM reservations WHERE user_id = ? AND end_at > ? ORDER BY start_at')
+-      .all(c.get('userId'), now().toISOString()) as unknown as ReservationRow[];
++    const rows = listUpcoming(db, now, c.get('userId'));
+     return c.json({ reservations: rows.map(toResponse) });
+   });
+ 
+   app.get('/:id', (c) => {
+-    const row = db.prepare('SELECT * FROM reservations WHERE id = ?').get(Number(c.req.param('id'))) as
+-      | ReservationRow
+-      | undefined;
+-    if (!row) throw new HttpError(404, 'reservation_not_found', 'Reservation not found');
++    const row = getReservation(db, Number(c.req.param('id')));
+     return c.json(toResponse(row));
+   });
+ 
+   app.post('/', async (c) => {
+     const userId = c.get('userId');
+-    let body: Record<string, unknown>;
++    let body: unknown;
+     try {
+       body = await c.req.json();
+     } catch {
+       throw new HttpError(400, 'invalid_json', 'Request body must be JSON');
+     }
+-    if (typeof body !== 'object' || body === null || Array.isArray(body)) {
+-      throw new HttpError(400, 'invalid_json', 'Request body must be a JSON object');
+-    }
+-
+-    const roomId = body.roomId;
+-    if (typeof roomId !== 'number' || !Number.isInteger(roomId)) {
+-      throw new HttpError(400, 'invalid_room_id', 'roomId must be an integer');
+-    }
+-    if (!db.prepare('SELECT id FROM rooms WHERE id = ?').get(roomId)) {
+-      throw new HttpError(404, 'room_not_found', 'Room not found');
+-    }
+-
+-    const title = typeof body.title === 'string' ? body.title.trim() : '';
+-    if (title.length === 0 || title.length > MAX_TITLE_LENGTH) {
+-      throw new HttpError(400, 'invalid_title', `title must be 1 to ${MAX_TITLE_LENGTH} characters`);
+-    }
+-
+-    const startAt = parseInstant(body.startAt);
+-    const endAt = parseInstant(body.endAt);
+-    if (!startAt || !endAt) {
+-      throw new HttpError(400, 'invalid_time', 'startAt and endAt must be ISO 8601 date-times with an offset');
+-    }
+-    if (!isQuarterHour(startAt) || !isQuarterHour(endAt)) {
+-      throw new HttpError(400, 'invalid_time', 'startAt and endAt must be on a 15-minute boundary');
+-    }
+-    if (endAt <= startAt) throw new HttpError(400, 'invalid_time', 'endAt must be after startAt');
+-    if (endAt.getTime() - startAt.getTime() > MAX_DURATION_MS) {
+-      throw new HttpError(400, 'too_long', 'A reservation can be at most 8 hours');
+-    }
+-    if (startAt <= now()) throw new HttpError(400, 'in_the_past', 'startAt must be in the future');
+-
+-    // Another reservation of the room overlaps [startAt, endAt). Touching ends are fine.
+-    const conflict = db
+-      .prepare('SELECT id FROM reservations WHERE room_id = ? AND start_at < ? AND end_at > ? LIMIT 1')
+-      .get(roomId, endAt.toISOString(), startAt.toISOString());
+-    if (conflict) throw new HttpError(409, 'conflict', 'The room is already reserved at that time');
+-
+-    const result = db
+-      .prepare(
+-        'INSERT INTO reservations (room_id, user_id, title, start_at, end_at, created_at) VALUES (?, ?, ?, ?, ?, ?)',
+-      )
+-      .run(roomId, userId, title, startAt.toISOString(), endAt.toISOString(), now().toISOString());
+-    const row = db
+-      .prepare('SELECT * FROM reservations WHERE id = ?')
+-      .get(result.lastInsertRowid) as unknown as ReservationRow;
++    const row = createReservation(db, now, userId, body);
+     return c.json(toResponse(row), 201);
+   });
+ 
+   app.delete('/:id', (c) => {
+-    const row = db.prepare('SELECT * FROM reservations WHERE id = ?').get(Number(c.req.param('id'))) as
+-      | ReservationRow
+-      | undefined;
+-    if (!row) throw new HttpError(404, 'reservation_not_found', 'Reservation not found');
+-    if (row.user_id !== c.get('userId')) {
+-      throw new HttpError(403, 'forbidden', 'Only the owner can cancel a reservation');
+-    }
+-    if (new Date(row.start_at) <= now()) {
+-      throw new HttpError(409, 'already_started', 'A reservation that has started cannot be cancelled');
+-    }
+-    db.prepare('DELETE FROM reservations WHERE id = ?').run(row.id);
++    cancelReservation(db, now, c.get('userId'), Number(c.req.param('id')));
+     return c.body(null, 204);
+   });
+ 
+diff --git a/src/services/reservations.ts b/src/services/reservations.ts
+new file mode 100644
+index 0000000..23d488a
+--- /dev/null
++++ b/src/services/reservations.ts
+@@ -0,0 +1,80 @@
++import type { Db } from '../db.ts';
++import { HttpError } from '../lib/errors.ts';
++import { isQuarterHour, parseInstant } from '../lib/time.ts';
++import {
++  deleteById,
++  existsOverlapping,
++  findById,
++  findUpcomingForUser,
++  insert,
++  roomExists,
++  type ReservationRow,
++} from '../repositories/reservations.ts';
++
++const MAX_TITLE_LENGTH = 100;
++const MAX_DURATION_MS = 8 * 60 * 60 * 1000;
++
++/** The user's reservations that have not ended yet, soonest first. */
++export function listUpcoming(db: Db, now: () => Date, userId: string): ReservationRow[] {
++  return findUpcomingForUser(db, userId, now());
++}
++
++export function getReservation(db: Db, id: number): ReservationRow {
++  const row = findById(db, id);
++  if (!row) throw new HttpError(404, 'reservation_not_found', 'Reservation not found');
++  return row;
++}
++
++/** Validates `input` (the parsed request body) and creates the reservation. */
++export function createReservation(db: Db, now: () => Date, userId: string, input: unknown): ReservationRow {
++  if (typeof input !== 'object' || input === null || Array.isArray(input)) {
++    throw new HttpError(400, 'invalid_json', 'Request body must be a JSON object');
++  }
++  const body = input as Record<string, unknown>;
++
++  const roomId = body.roomId;
++  if (typeof roomId !== 'number' || !Number.isInteger(roomId)) {
++    throw new HttpError(400, 'invalid_room_id', 'roomId must be an integer');
++  }
++  if (!roomExists(db, roomId)) {
++    throw new HttpError(404, 'room_not_found', 'Room not found');
++  }
++
++  const title = typeof body.title === 'string' ? body.title.trim() : '';
++  if (title.length === 0 || title.length > MAX_TITLE_LENGTH) {
++    throw new HttpError(400, 'invalid_title', `title must be 1 to ${MAX_TITLE_LENGTH} characters`);
++  }
++
++  const startAt = parseInstant(body.startAt);
++  const endAt = parseInstant(body.endAt);
++  if (!startAt || !endAt) {
++    throw new HttpError(400, 'invalid_time', 'startAt and endAt must be ISO 8601 date-times with an offset');
++  }
++  if (!isQuarterHour(startAt) || !isQuarterHour(endAt)) {
++    throw new HttpError(400, 'invalid_time', 'startAt and endAt must be on a 15-minute boundary');
++  }
++  if (endAt <= startAt) throw new HttpError(400, 'invalid_time', 'endAt must be after startAt');
++  if (endAt.getTime() - startAt.getTime() > MAX_DURATION_MS) {
++    throw new HttpError(400, 'too_long', 'A reservation can be at most 8 hours');
++  }
++  if (startAt <= now()) throw new HttpError(400, 'in_the_past', 'startAt must be in the future');
++
++  if (existsOverlapping(db, roomId, startAt, endAt)) {
++    throw new HttpError(409, 'conflict', 'The room is already reserved at that time');
++  }
++
++  const id = insert(db, { roomId, userId, title, startAt, endAt, createdAt: now() });
++  return findById(db, id) as ReservationRow;
++}
++
++export function cancelReservation(db: Db, now: () => Date, userId: string, id: number): void {
++  const row = findById(db, id);
++  if (!row) throw new HttpError(404, 'reservation_not_found', 'Reservation not found');
++  if (row.user_id !== userId) {
++    throw new HttpError(403, 'forbidden', 'Only the owner can cancel a reservation');
++  }
++  if (new Date(row.start_at) <= now()) {
++    throw new HttpError(409, 'already_started', 'A reservation that has started cannot be cancelled');
++  }
++  deleteById(db, row.id);
++}
+diff --git a/tests/reservations.http.test.ts b/tests/reservations.http.test.ts
+new file mode 100644
+index 0000000..673ae4a
+--- /dev/null
++++ b/tests/reservations.http.test.ts
+@@ -0,0 +1,416 @@
++import { describe, expect, it } from 'vitest';
++import type { Db } from '../src/db.ts';
++import { NOW, setup } from './helpers.ts';
++
++const base = {
++  roomId: 1,
++  title: 'Weekly sync',
++  startAt: '2026-12-02T10:00:00+09:00',
++  endAt: '2026-12-02T11:00:00+09:00',
++};
++
++function seedReservation(
++  db: Db,
++  row: { userId: string; startAt: Date; endAt: Date; roomId?: 1 | 2 | 3; title?: string },
++): number | bigint {
++  const result = db
++    .prepare(
++      'INSERT INTO reservations (room_id, user_id, title, start_at, end_at, created_at) VALUES (?, ?, ?, ?, ?, ?)',
++    )
++    .run(row.roomId ?? 1, row.userId, row.title ?? 'Seeded', row.startAt.toISOString(), row.endAt.toISOString(), NOW.toISOString());
++  return result.lastInsertRowid;
++}
++
++function error(code: string, message: string) {
++  return { error: { code, message } };
++}
++
++const TITLE_MESSAGE = 'title must be 1 to 100 characters';
++const OFFSET_MESSAGE = 'startAt and endAt must be ISO 8601 date-times with an offset';
++const BOUNDARY_MESSAGE = 'startAt and endAt must be on a 15-minute boundary';
++const CONFLICT = error('conflict', 'The room is already reserved at that time');
++const NOT_FOUND = error('reservation_not_found', 'Reservation not found');
++
++describe('POST /reservations (characterization)', () => {
++  it('rejects malformed JSON', async () => {
++    const { app } = setup();
++    const res = await app.request('/reservations', {
++      method: 'POST',
++      headers: { 'X-User-Id': 'alice', 'Content-Type': 'application/json' },
++      body: '{',
++    });
++    expect(res.status).toBe(400);
++    expect(await res.json()).toEqual(error('invalid_json', 'Request body must be JSON'));
++  });
++
++  it('rejects a non-object body', async () => {
++    for (const body of [[], null, 'x', 5]) {
++      const { call } = setup();
++      const res = await call('POST', '/reservations', { user: 'alice', body });
++      expect(res.status).toBe(400);
++      expect(res.body).toEqual(error('invalid_json', 'Request body must be a JSON object'));
++    }
++  });
++
++  it('rejects a non-integer roomId', async () => {
++    const { roomId: _omit, ...withoutRoom } = base;
++    for (const body of [{ ...base, roomId: '1' }, { ...base, roomId: 1.5 }, withoutRoom]) {
++      const { call } = setup();
++      const res = await call('POST', '/reservations', { user: 'alice', body });
++      expect(res.status).toBe(400);
++      expect(res.body).toEqual(error('invalid_room_id', 'roomId must be an integer'));
++    }
++  });
++
++  it('checks the room before the title and times', async () => {
++    const { call } = setup();
++    const res = await call('POST', '/reservations', {
++      user: 'alice',
++      body: { ...base, roomId: 99, title: '', startAt: 'nope' },
++    });
++    expect(res.status).toBe(404);
++    expect(res.body).toEqual(error('room_not_found', 'Room not found'));
++  });
++
++  it('checks the title before the times', async () => {
++    const { call } = setup();
++    const res = await call('POST', '/reservations', { user: 'alice', body: { ...base, title: '', startAt: 'nope' } });
++    expect(res.status).toBe(400);
++    expect(res.body).toEqual(error('invalid_title', TITLE_MESSAGE));
++  });
++
++  it('measures the title after trimming', async () => {
++    {
++      const { call } = setup();
++      const res = await call('POST', '/reservations', { user: 'alice', body: { ...base, title: 'a'.repeat(100) } });
++      expect(res.status).toBe(201);
++    }
++    {
++      const { call } = setup();
++      const res = await call('POST', '/reservations', {
++        user: 'alice',
++        body: { ...base, title: '  ' + 'a'.repeat(100) + '  ' },
++      });
++      expect(res.status).toBe(201);
++      expect(res.body.title).toBe('a'.repeat(100));
++    }
++    for (const title of ['a'.repeat(101), ' ' + 'a'.repeat(101)]) {
++      const { call } = setup();
++      const res = await call('POST', '/reservations', { user: 'alice', body: { ...base, title } });
++      expect(res.status).toBe(400);
++      expect(res.body).toEqual(error('invalid_title', TITLE_MESSAGE));
++    }
++  });
++
++  it('rejects a blank or non-string title', async () => {
++    for (const title of ['   ', 42]) {
++      const { call } = setup();
++      const res = await call('POST', '/reservations', { user: 'alice', body: { ...base, title } });
++      expect(res.status).toBe(400);
++      expect(res.body).toEqual(error('invalid_title', TITLE_MESSAGE));
++    }
++  });
++
++  it('rejects a startAt without an offset', async () => {
++    const { startAt: _omit, ...withoutStart } = base;
++    for (const body of [withoutStart, { ...base, startAt: 5 }, { ...base, startAt: '2026-12-02T10:00:00' }]) {
++      const { call } = setup();
++      const res = await call('POST', '/reservations', { user: 'alice', body });
++      expect(res.status).toBe(400);
++      expect(res.body).toEqual(error('invalid_time', OFFSET_MESSAGE));
++    }
++  });
++
++  it('rejects an endAt without an offset', async () => {
++    const { endAt: _omit, ...withoutEnd } = base;
++    for (const body of [withoutEnd, { ...base, endAt: '2026-12-02T11:00:00' }]) {
++      const { call } = setup();
++      const res = await call('POST', '/reservations', { user: 'alice', body });
++      expect(res.status).toBe(400);
++      expect(res.body).toEqual(error('invalid_time', OFFSET_MESSAGE));
++    }
++  });
++
++  it('rejects times off a 15-minute boundary', async () => {
++    for (const body of [
++      { ...base, startAt: '2026-12-02T10:05:00+09:00' },
++      { ...base, endAt: '2026-12-02T11:05:00+09:00' },
++      { ...base, startAt: '2026-12-02T10:00:30+09:00' },
++    ]) {
++      const { call } = setup();
++      const res = await call('POST', '/reservations', { user: 'alice', body });
++      expect(res.status).toBe(400);
++      expect(res.body).toEqual(error('invalid_time', BOUNDARY_MESSAGE));
++    }
++  });
++
++  it('rejects an end that is not after the start', async () => {
++    const { call } = setup();
++    const res = await call('POST', '/reservations', { user: 'alice', body: { ...base, endAt: base.startAt } });
++    expect(res.status).toBe(400);
++    expect(res.body).toEqual(error('invalid_time', 'endAt must be after startAt'));
++  });
++
++  it('accepts 8 hours and rejects 8 hours 15 minutes', async () => {
++    {
++      const { call } = setup();
++      const res = await call('POST', '/reservations', {
++        user: 'alice',
++        body: { ...base, endAt: '2026-12-02T18:00:00+09:00' },
++      });
++      expect(res.status).toBe(201);
++    }
++    {
++      const { call } = setup();
++      const res = await call('POST', '/reservations', {
++        user: 'alice',
++        body: { ...base, endAt: '2026-12-02T18:15:00+09:00' },
++      });
++      expect(res.status).toBe(400);
++      expect(res.body).toEqual(error('too_long', 'A reservation can be at most 8 hours'));
++    }
++  });
++
++  it('rejects a start equal to now', async () => {
++    {
++      const { call } = setup();
++      const res = await call('POST', '/reservations', {
++        user: 'alice',
++        body: { ...base, startAt: '2026-12-01T09:00:00+09:00', endAt: '2026-12-01T10:00:00+09:00' },
++      });
++      expect(res.status).toBe(400);
++      expect(res.body).toEqual(error('in_the_past', 'startAt must be in the future'));
++    }
++    {
++      const { call } = setup();
++      const res = await call('POST', '/reservations', {
++        user: 'alice',
++        body: { ...base, startAt: '2026-12-01T09:15:00+09:00', endAt: '2026-12-01T10:00:00+09:00' },
++      });
++      expect(res.status).toBe(201);
++    }
++  });
++
++  it('keeps the order of time checks', async () => {
++    {
++      const { call } = setup();
++      const res = await call('POST', '/reservations', {
++        user: 'alice',
++        body: { ...base, startAt: '2026-12-02T10:05:00+09:00', endAt: '2026-12-02T09:00:00+09:00' },
++      });
++      expect(res.status).toBe(400);
++      expect(res.body).toEqual(error('invalid_time', BOUNDARY_MESSAGE));
++    }
++    {
++      const { call } = setup();
++      const res = await call('POST', '/reservations', {
++        user: 'alice',
++        body: { ...base, startAt: '2026-11-30T09:00:00+09:00', endAt: '2026-11-30T18:15:00+09:00' },
++      });
++      expect(res.status).toBe(400);
++      expect(res.body).toEqual(error('too_long', 'A reservation can be at most 8 hours'));
++    }
++    {
++      const { db, call } = setup();
++      seedReservation(db, {
++        userId: 'bob',
++        startAt: new Date('2026-11-30T01:00:00.000Z'),
++        endAt: new Date('2026-11-30T02:00:00.000Z'),
++      });
++      const res = await call('POST', '/reservations', {
++        user: 'alice',
++        body: { ...base, startAt: '2026-11-30T10:00:00+09:00', endAt: '2026-11-30T11:00:00+09:00' },
++      });
++      expect(res.status).toBe(400);
++      expect(res.body).toEqual(error('in_the_past', 'startAt must be in the future'));
++    }
++  });
++
++  it('rejects every kind of overlap', async () => {
++    for (const [startAt, endAt] of [
++      ['2026-12-02T09:00:00+09:00', '2026-12-02T12:00:00+09:00'],
++      ['2026-12-02T10:15:00+09:00', '2026-12-02T10:45:00+09:00'],
++      ['2026-12-02T10:00:00+09:00', '2026-12-02T11:00:00+09:00'],
++      ['2026-12-02T09:30:00+09:00', '2026-12-02T10:30:00+09:00'],
++      ['2026-12-02T10:30:00+09:00', '2026-12-02T11:30:00+09:00'],
++    ]) {
++      const { call } = setup();
++      expect((await call('POST', '/reservations', { user: 'alice', body: base })).status).toBe(201);
++      const res = await call('POST', '/reservations', { user: 'bob', body: { ...base, startAt, endAt } });
++      expect(res.status).toBe(409);
++      expect(res.body).toEqual(CONFLICT);
++    }
++  });
++
++  it('allows touching ends on both sides', async () => {
++    for (const [startAt, endAt] of [
++      ['2026-12-02T09:00:00+09:00', '2026-12-02T10:00:00+09:00'],
++      ['2026-12-02T11:00:00+09:00', '2026-12-02T12:00:00+09:00'],
++    ]) {
++      const { call } = setup();
++      expect((await call('POST', '/reservations', { user: 'alice', body: base })).status).toBe(201);
++      const res = await call('POST', '/reservations', { user: 'bob', body: { ...base, startAt, endAt } });
++      expect(res.status).toBe(201);
++    }
++  });
++
++  it('allows the same slot in another room', async () => {
++    const { call } = setup();
++    expect((await call('POST', '/reservations', { user: 'alice', body: base })).status).toBe(201);
++    const res = await call('POST', '/reservations', { user: 'bob', body: { ...base, roomId: 2 } });
++    expect(res.status).toBe(201);
++  });
++
++  it('returns the created reservation', async () => {
++    const { call } = setup();
++    const res = await call('POST', '/reservations', {
++      user: 'alice',
++      body: { ...base, title: '  Weekly sync  ', startAt: '2026-12-02T01:00:00Z', endAt: '2026-12-02T02:00:00Z' },
++    });
++    expect(res.status).toBe(201);
++    expect(res.body).toEqual({
++      id: 1,
++      roomId: 1,
++      title: 'Weekly sync',
++      startAt: '2026-12-02T10:00:00+09:00',
++      endAt: '2026-12-02T11:00:00+09:00',
++      owner: 'alice',
++    });
++  });
++});
++
++describe('GET /reservations (characterization)', () => {
++  it("lists the user's reservations that have not ended, soonest first", async () => {
++    const { db, call } = setup();
++    seedReservation(db, {
++      userId: 'alice',
++      startAt: new Date('2026-11-30T21:00:00.000Z'),
++      endAt: new Date('2026-11-30T23:00:00.000Z'),
++    });
++    seedReservation(db, {
++      userId: 'alice',
++      startAt: new Date('2026-11-30T22:00:00.000Z'),
++      endAt: new Date('2026-12-01T00:00:00.000Z'),
++    });
++    seedReservation(db, {
++      userId: 'bob',
++      startAt: new Date('2026-11-30T23:00:00.000Z'),
++      endAt: new Date('2026-12-01T02:00:00.000Z'),
++    });
++    const row4 = seedReservation(db, {
++      userId: 'alice',
++      startAt: new Date('2026-11-30T23:00:00.000Z'),
++      endAt: new Date('2026-12-01T00:01:00.000Z'),
++    });
++    const row5 = await call('POST', '/reservations', { user: 'alice', body: base });
++    const row6 = await call('POST', '/reservations', {
++      user: 'alice',
++      body: { ...base, roomId: 2, startAt: '2026-12-01T12:00:00+09:00', endAt: '2026-12-01T13:00:00+09:00' },
++    });
++    expect(row4).toBe(4);
++    expect(row5.body.id).toBe(5);
++    expect(row6.body.id).toBe(6);
++
++    const res = await call('GET', '/reservations', { user: 'alice' });
++    expect(res.status).toBe(200);
++    expect(res.body.reservations.map((r: { id: number }) => r.id)).toEqual([4, 6, 5]);
++  });
++
++  it('currently lets any user read a reservation (characterization, not a requirement)', async () => {
++    const { call } = setup();
++    const created = await call('POST', '/reservations', { user: 'alice', body: base });
++    const res = await call('GET', `/reservations/${created.body.id}`, { user: 'bob' });
++    expect(res.status).toBe(200);
++    expect(res.body).toEqual({
++      id: 1,
++      roomId: 1,
++      title: 'Weekly sync',
++      startAt: '2026-12-02T10:00:00+09:00',
++      endAt: '2026-12-02T11:00:00+09:00',
++      owner: 'alice',
++    });
++  });
++
++  it('answers 404 for a missing reservation', async () => {
++    const { call } = setup();
++    const get = await call('GET', '/reservations/999', { user: 'alice' });
++    expect(get.status).toBe(404);
++    expect(get.body).toEqual(NOT_FOUND);
++    const del = await call('DELETE', '/reservations/999', { user: 'alice' });
++    expect(del.status).toBe(404);
++    expect(del.body).toEqual(NOT_FOUND);
++  });
++
++  for (const id of ['abc', '1.5', '-1']) {
++    it(`treats the id form ${id} as no reservation`, async () => {
++      const { call } = setup();
++      expect((await call('POST', '/reservations', { user: 'alice', body: base })).body.id).toBe(1);
++      const get = await call('GET', `/reservations/${id}`, { user: 'alice' });
++      expect(get.status).toBe(404);
++      expect(get.body).toEqual(NOT_FOUND);
++      const del = await call('DELETE', `/reservations/${id}`, { user: 'alice' });
++      expect(del.status).toBe(404);
++      expect(del.body).toEqual(NOT_FOUND);
++      expect((await call('GET', '/reservations/1', { user: 'alice' })).status).toBe(200);
++    });
++  }
++
++  it('treats the id 1e0 as reservation 1', async () => {
++    const { call } = setup();
++    expect((await call('POST', '/reservations', { user: 'alice', body: base })).body.id).toBe(1);
++    const get = await call('GET', '/reservations/1e0', { user: 'alice' });
++    expect(get.status).toBe(200);
++    expect(get.body.id).toBe(1);
++    const del = await call('DELETE', '/reservations/1e0', { user: 'alice' });
++    expect(del.status).toBe(204);
++    expect((await call('GET', '/reservations/1', { user: 'alice' })).status).toBe(404);
++  });
++});
++
++describe('DELETE /reservations/:id (characterization)', () => {
++  it('refuses a non-owner even when the reservation has started', async () => {
++    const { db, call } = setup();
++    const id = seedReservation(db, {
++      userId: 'alice',
++      startAt: new Date('2026-11-30T23:00:00.000Z'),
++      endAt: new Date('2026-12-01T01:00:00.000Z'),
++    });
++    const res = await call('DELETE', `/reservations/${id}`, { user: 'bob' });
++    expect(res.status).toBe(403);
++    expect(res.body).toEqual(error('forbidden', 'Only the owner can cancel a reservation'));
++  });
++
++  it('refuses to cancel a reservation that starts now', async () => {
++    const { db, call } = setup();
++    const id = seedReservation(db, {
++      userId: 'alice',
++      startAt: new Date('2026-12-01T00:00:00.000Z'),
++      endAt: new Date('2026-12-01T01:00:00.000Z'),
++    });
++    const res = await call('DELETE', `/reservations/${id}`, { user: 'alice' });
++    expect(res.status).toBe(409);
++    expect(res.body).toEqual(error('already_started', 'A reservation that has started cannot be cancelled'));
++  });
++
++  it('cancels a reservation that starts in one minute', async () => {
++    const { db, call } = setup();
++    const id = seedReservation(db, {
++      userId: 'alice',
++      startAt: new Date('2026-12-01T00:01:00.000Z'),
++      endAt: new Date('2026-12-01T01:00:00.000Z'),
++    });
++    const res = await call('DELETE', `/reservations/${id}`, { user: 'alice' });
++    expect(res.status).toBe(204);
++  });
++
++  it('cancels with an empty 204 and the reservation is gone', async () => {
++    const { call } = setup();
++    const created = await call('POST', '/reservations', { user: 'alice', body: base });
++    const res = await call('DELETE', `/reservations/${created.body.id}`, { user: 'alice' });
++    expect(res.status).toBe(204);
++    expect(res.body).toBeNull();
++    const get = await call('GET', `/reservations/${created.body.id}`, { user: 'alice' });
++    expect(get.status).toBe(404);
++    expect(get.body).toEqual(NOT_FOUND);
++  });
++});
+diff --git a/tests/reservations.service.test.ts b/tests/reservations.service.test.ts
+new file mode 100644
+index 0000000..1f9c583
+--- /dev/null
++++ b/tests/reservations.service.test.ts
+@@ -0,0 +1,297 @@
++import { readFileSync } from 'node:fs';
++import { dirname, relative, resolve, sep } from 'node:path';
++import { fileURLToPath } from 'node:url';
++import { describe, expect, it } from 'vitest';
++import { openDb, seedRooms, type Db } from '../src/db.ts';
++import { HttpError } from '../src/lib/errors.ts';
++import { findById, insert } from '../src/repositories/reservations.ts';
++import {
++  cancelReservation,
++  createReservation,
++  getReservation,
++  listUpcoming,
++} from '../src/services/reservations.ts';
++import { NOW } from './helpers.ts';
++
++const clock = () => NOW;
++
++const base = {
++  roomId: 1,
++  title: 'Weekly sync',
++  startAt: '2026-12-02T10:00:00+09:00',
++  endAt: '2026-12-02T11:00:00+09:00',
++};
++
++function freshDb(): Db {
++  const db = openDb();
++  seedRooms(db);
++  return db;
++}
++
++/** Inserts a row directly, bypassing the creation rules. Returns its id. */
++function seed(db: Db, userId: string, startAt: Date, endAt: Date, roomId = 1): number {
++  return Number(insert(db, { roomId, userId, title: 'Seeded', startAt, endAt, createdAt: NOW }));
++}
++
++function errorOf(fn: () => unknown): { status: number; code: string; message: string } {
++  try {
++    fn();
++  } catch (err) {
++    expect(err).toBeInstanceOf(HttpError);
++    const e = err as HttpError;
++    return { status: e.status, code: e.code, message: e.message };
++  }
++  throw new Error('expected an HttpError');
++}
++
++describe('createReservation', () => {
++  it('createReservation returns the inserted row', () => {
++    const db = freshDb();
++    const row = createReservation(db, clock, 'alice', base);
++    expect(row).toEqual({
++      id: 1,
++      room_id: 1,
++      user_id: 'alice',
++      title: 'Weekly sync',
++      start_at: '2026-12-02T01:00:00.000Z',
++      end_at: '2026-12-02T02:00:00.000Z',
++      created_at: NOW.toISOString(),
++    });
++  });
++
++  it('createReservation rejects a non-object input', () => {
++    const db = freshDb();
++    for (const input of [[], null, 'x', 5]) {
++      expect(errorOf(() => createReservation(db, clock, 'alice', input))).toEqual({
++        status: 400,
++        code: 'invalid_json',
++        message: 'Request body must be a JSON object',
++      });
++    }
++  });
++
++  it('createReservation checks the room before title and times', () => {
++    const db = freshDb();
++    expect(
++      errorOf(() => createReservation(db, clock, 'alice', { roomId: 99, title: '', startAt: 'nope', endAt: base.endAt })),
++    ).toEqual({ status: 404, code: 'room_not_found', message: 'Room not found' });
++  });
++
++  it.each<{ change: Record<string, unknown>; status: number; code: string; message: string }>([
++    { change: { roomId: '1' }, status: 400, code: 'invalid_room_id', message: 'roomId must be an integer' },
++    { change: { title: '' }, status: 400, code: 'invalid_title', message: 'title must be 1 to 100 characters' },
++    {
++      change: { startAt: 'nope' },
++      status: 400,
++      code: 'invalid_time',
++      message: 'startAt and endAt must be ISO 8601 date-times with an offset',
++    },
++    {
++      change: { startAt: '2026-12-02T10:05:00+09:00' },
++      status: 400,
++      code: 'invalid_time',
++      message: 'startAt and endAt must be on a 15-minute boundary',
++    },
++    {
++      change: { endAt: '2026-12-02T10:00:00+09:00' },
++      status: 400,
++      code: 'invalid_time',
++      message: 'endAt must be after startAt',
++    },
++    {
++      change: { endAt: '2026-12-02T18:15:00+09:00' },
++      status: 400,
++      code: 'too_long',
++      message: 'A reservation can be at most 8 hours',
++    },
++    {
++      change: { startAt: '2026-12-01T09:00:00+09:00', endAt: '2026-12-01T10:00:00+09:00' },
++      status: 400,
++      code: 'in_the_past',
++      message: 'startAt must be in the future',
++    },
++  ])('createReservation reports each rule: $message', ({ change, status, code, message }) => {
++    const db = freshDb();
++    expect(errorOf(() => createReservation(db, clock, 'alice', { ...base, ...change }))).toEqual({
++      status,
++      code,
++      message,
++    });
++  });
++
++  it('createReservation checks in_the_past before conflict', () => {
++    const db = freshDb();
++    seed(db, 'bob', new Date('2026-11-30T01:00:00.000Z'), new Date('2026-11-30T02:00:00.000Z'));
++    expect(
++      errorOf(() =>
++        createReservation(db, clock, 'alice', {
++          ...base,
++          startAt: '2026-11-30T10:00:00+09:00',
++          endAt: '2026-11-30T11:00:00+09:00',
++        }),
++      ),
++    ).toEqual({ status: 400, code: 'in_the_past', message: 'startAt must be in the future' });
++  });
++
++  it('createReservation rejects an overlap but allows touching ends', () => {
++    const db = freshDb();
++    createReservation(db, clock, 'alice', base);
++    expect(
++      errorOf(() =>
++        createReservation(db, clock, 'bob', {
++          ...base,
++          startAt: '2026-12-02T09:00:00+09:00',
++          endAt: '2026-12-02T12:00:00+09:00',
++        }),
++      ),
++    ).toEqual({ status: 409, code: 'conflict', message: 'The room is already reserved at that time' });
++
++    const row = createReservation(db, clock, 'bob', {
++      ...base,
++      startAt: '2026-12-02T11:00:00+09:00',
++      endAt: '2026-12-02T12:00:00+09:00',
++    });
++    expect(row.start_at).toBe('2026-12-02T02:00:00.000Z');
++  });
++
++  it('createReservation reads the clock again for created_at', () => {
++    const db = freshDb();
++    const later = new Date(NOW.getTime() + 5000);
++    const times = [NOW, later];
++    let calls = 0;
++    const stepping = () => times[calls++] as Date;
++    const row = createReservation(db, stepping, 'alice', base);
++    expect(calls).toBe(2);
++    expect(row.created_at).toBe(later.toISOString());
++  });
++});
++
++describe('listUpcoming', () => {
++  it("listUpcoming excludes ended and other users' reservations, ordered by start", () => {
++    const db = freshDb();
++    const future = seed(db, 'alice', new Date('2026-12-02T01:00:00.000Z'), new Date('2026-12-02T02:00:00.000Z'));
++    seed(db, 'alice', new Date('2026-11-30T22:00:00.000Z'), new Date('2026-12-01T00:00:00.000Z'));
++    seed(db, 'bob', new Date('2026-11-30T23:00:00.000Z'), new Date('2026-12-01T02:00:00.000Z'), 2);
++    const endsSoon = seed(
++      db,
++      'alice',
++      new Date('2026-11-30T23:00:00.000Z'),
++      new Date('2026-12-01T00:01:00.000Z'),
++      3,
++    );
++    expect(listUpcoming(db, clock, 'alice').map((row) => row.id)).toEqual([endsSoon, future]);
++  });
++});
++
++describe('getReservation', () => {
++  it('getReservation returns the row for an existing id', () => {
++    const db = freshDb();
++    const id = seed(db, 'alice', new Date('2026-12-02T01:00:00.000Z'), new Date('2026-12-02T02:00:00.000Z'), 2);
++    expect(getReservation(db, id)).toEqual({
++      id,
++      room_id: 2,
++      user_id: 'alice',
++      title: 'Seeded',
++      start_at: '2026-12-02T01:00:00.000Z',
++      end_at: '2026-12-02T02:00:00.000Z',
++      created_at: NOW.toISOString(),
++    });
++  });
++
++  it('getReservation throws 404 when missing', () => {
++    const db = freshDb();
++    expect(errorOf(() => getReservation(db, 999))).toEqual({
++      status: 404,
++      code: 'reservation_not_found',
++      message: 'Reservation not found',
++    });
++  });
++});
++
++describe('cancelReservation', () => {
++  it('cancelReservation throws 404 when missing', () => {
++    const db = freshDb();
++    expect(errorOf(() => cancelReservation(db, clock, 'alice', 999))).toEqual({
++      status: 404,
++      code: 'reservation_not_found',
++      message: 'Reservation not found',
++    });
++  });
++
++  it('cancelReservation refuses a non-owner before checking the start', () => {
++    const db = freshDb();
++    const id = seed(db, 'alice', new Date('2026-11-30T23:00:00.000Z'), new Date('2026-12-01T01:00:00.000Z'));
++    expect(errorOf(() => cancelReservation(db, clock, 'bob', id))).toEqual({
++      status: 403,
++      code: 'forbidden',
++      message: 'Only the owner can cancel a reservation',
++    });
++  });
++
++  it('cancelReservation refuses a started reservation', () => {
++    const db = freshDb();
++    const id = seed(db, 'alice', NOW, new Date('2026-12-01T01:00:00.000Z'));
++    expect(errorOf(() => cancelReservation(db, clock, 'alice', id))).toEqual({
++      status: 409,
++      code: 'already_started',
++      message: 'A reservation that has started cannot be cancelled',
++    });
++  });
++
++  it('cancelReservation deletes the row', () => {
++    const db = freshDb();
++    const id = seed(db, 'alice', new Date('2026-12-02T01:00:00.000Z'), new Date('2026-12-02T02:00:00.000Z'));
++    cancelReservation(db, clock, 'alice', id);
++    expect(findById(db, id)).toBeUndefined();
++  });
++});
++
++describe('module boundaries', () => {
++  it('the service does not import hono', () => {
++    const root = fileURLToPath(new URL('..', import.meta.url));
++    const entry = fileURLToPath(new URL('../src/services/reservations.ts', import.meta.url));
++    const patterns = [
++      // import … from '…', import type … from '…', export … from '…' (also multi-line)
++      /^\s*(?:import|export)\b[^;'"]*?\bfrom\s*['"]([^'"]+)['"]/gm,
++      // import '…'
++      /^\s*import\s*['"]([^'"]+)['"]/gm,
++      // import('…')
++      /\bimport\s*\(\s*['"]([^'"]+)['"]\s*\)/g,
++    ];
++
++    const visited = new Set<string>();
++    const specifiers: string[] = [];
++    const queue = [entry];
++    while (queue.length > 0) {
++      const file = queue.pop() as string;
++      const key = relative(root, file).split(sep).join('/');
++      if (visited.has(key)) continue;
++      visited.add(key);
++      const source = readFileSync(file, 'utf8');
++      for (const pattern of patterns) {
++        for (const match of source.matchAll(pattern)) {
++          const specifier = match[1] as string;
++          specifiers.push(specifier);
++          if (specifier.startsWith('.')) {
++            const resolved = resolve(dirname(file), specifier);
++            queue.push(resolved.endsWith('.ts') ? resolved : `${resolved}.ts`);
++          }
++        }
++      }
++    }
++
++    expect([...visited]).toEqual(
++      expect.arrayContaining([
++        'src/services/reservations.ts',
++        'src/lib/errors.ts',
++        'src/lib/time.ts',
++        'src/repositories/reservations.ts',
++        'src/db.ts',
++      ]),
++    );
++    const honoSpecifiers = specifiers.filter(
++      (s) => s === 'hono' || s.startsWith('hono/') || s.startsWith('@hono/'),
++    );
++    expect(honoSpecifiers).toEqual([]);
++  });
++});

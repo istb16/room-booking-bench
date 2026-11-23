@@ -1,0 +1,118 @@
+From 0190911507d5f3a81e00a5034bed9070dea77db4 Mon Sep 17 00:00:00 2001
+From: Takayuki Hirasawa <istb16@gmail.com>
+Date: Sun, 22 Nov 2026 22:15:40 +0900
+Subject: [PATCH] Add PATCH /reservations/:id
+
+---
+ README.md                  |  5 ++-
+ src/routes/reservations.ts | 71 ++++++++++++++++++++++++++++++++++++++
+ 2 files changed, 75 insertions(+), 1 deletion(-)
+
+diff --git a/README.md b/README.md
+index 2a22098..bc44bba 100644
+--- a/README.md
++++ b/README.md
+@@ -28,6 +28,7 @@ Errors are JSON: `{ "error": { "code": "conflict", "message": "..." } }`.
+ | `GET` | `/reservations` | The current user's reservations that have not ended yet |
+ | `GET` | `/reservations/:id` | One reservation |
+ | `POST` | `/reservations` | Make a reservation |
++| `PATCH` | `/reservations/:id` | Change a reservation |
+ | `DELETE` | `/reservations/:id` | Cancel a reservation |
+ 
+ ### Reservation rules
+@@ -40,7 +41,9 @@ Errors are JSON: `{ "error": { "code": "conflict", "message": "..." } }`.
+ - `startAt` is in the future (`in_the_past`)
+ - It does not overlap another reservation of the same room (`409 conflict`). A reservation may start exactly when another ends
+ 
+-Only the owner can cancel a reservation (`403 forbidden`), and only before it starts (`409 already_started`).
++Only the owner can change or cancel a reservation (`403 forbidden`), and only before it starts (`409 already_started`).
++
++`PATCH /reservations/:id` takes any of `roomId`, `title`, `startAt` and `endAt` (at least one, `400 empty_update` otherwise). Fields that are not sent keep their values, and the result must follow the same rules as a new reservation. The reservation itself does not count as a conflict.
+ 
+ ### Availability
+ 
+diff --git a/src/routes/reservations.ts b/src/routes/reservations.ts
+index 0c5ffdb..09540f7 100644
+--- a/src/routes/reservations.ts
++++ b/src/routes/reservations.ts
+@@ -94,6 +94,77 @@ export function reservationRoutes(db: Db, now: () => Date) {
+     return c.json(toResponse(row), 201);
+   });
+ 
++  // Change a reservation. Any of roomId, title, startAt and endAt; the result must follow the same rules as POST.
++  app.patch('/:id', async (c) => {
++    const row = db.prepare('SELECT * FROM reservations WHERE id = ?').get(Number(c.req.param('id'))) as
++      | ReservationRow
++      | undefined;
++    if (!row) throw new HttpError(404, 'reservation_not_found', 'Reservation not found');
++    if (row.user_id !== c.get('userId')) {
++      throw new HttpError(403, 'forbidden', 'Only the owner can change a reservation');
++    }
++    if (new Date(row.start_at) <= now()) {
++      throw new HttpError(409, 'already_started', 'A reservation that has started cannot be changed');
++    }
++
++    let body: Record<string, unknown>;
++    try {
++      body = await c.req.json();
++    } catch {
++      throw new HttpError(400, 'invalid_json', 'Request body must be JSON');
++    }
++    if (typeof body !== 'object' || body === null || Array.isArray(body)) {
++      throw new HttpError(400, 'invalid_json', 'Request body must be a JSON object');
++    }
++    const fields = ['roomId', 'title', 'startAt', 'endAt'] as const;
++    if (!fields.some((field) => field in body)) {
++      throw new HttpError(400, 'empty_update', 'Give at least one of roomId, title, startAt and endAt');
++    }
++
++    const roomId = 'roomId' in body ? body.roomId : row.room_id;
++    if (typeof roomId !== 'number' || !Number.isInteger(roomId)) {
++      throw new HttpError(400, 'invalid_room_id', 'roomId must be an integer');
++    }
++    if (!db.prepare('SELECT id FROM rooms WHERE id = ?').get(roomId)) {
++      throw new HttpError(404, 'room_not_found', 'Room not found');
++    }
++
++    const rawTitle = 'title' in body ? body.title : row.title;
++    const title = typeof rawTitle === 'string' ? rawTitle.trim() : '';
++    if (title.length === 0 || title.length > MAX_TITLE_LENGTH) {
++      throw new HttpError(400, 'invalid_title', `title must be 1 to ${MAX_TITLE_LENGTH} characters`);
++    }
++
++    const startAt = 'startAt' in body ? parseInstant(body.startAt) : new Date(row.start_at);
++    const endAt = 'endAt' in body ? parseInstant(body.endAt) : new Date(row.end_at);
++    if (!startAt || !endAt) {
++      throw new HttpError(400, 'invalid_time', 'startAt and endAt must be ISO 8601 date-times with an offset');
++    }
++    if (!isQuarterHour(startAt) || !isQuarterHour(endAt)) {
++      throw new HttpError(400, 'invalid_time', 'startAt and endAt must be on a 15-minute boundary');
++    }
++    if (endAt <= startAt) throw new HttpError(400, 'invalid_time', 'endAt must be after startAt');
++    if (endAt.getTime() - startAt.getTime() > MAX_DURATION_MS) {
++      throw new HttpError(400, 'too_long', 'A reservation can be at most 8 hours');
++    }
++    if (startAt <= now()) throw new HttpError(400, 'in_the_past', 'startAt must be in the future');
++
++    const conflict = db
++      .prepare('SELECT id FROM reservations WHERE room_id = ? AND start_at < ? AND end_at > ? AND id != ? LIMIT 1')
++      .get(roomId, endAt.toISOString(), startAt.toISOString(), row.id);
++    if (conflict) throw new HttpError(409, 'conflict', 'The room is already reserved at that time');
++
++    db.prepare('UPDATE reservations SET room_id = ?, title = ?, start_at = ?, end_at = ? WHERE id = ?').run(
++      roomId,
++      title,
++      startAt.toISOString(),
++      endAt.toISOString(),
++      row.id,
++    );
++    const updated = db.prepare('SELECT * FROM reservations WHERE id = ?').get(row.id) as unknown as ReservationRow;
++    return c.json(toResponse(updated));
++  });
++
+   app.delete('/:id', (c) => {
+     const row = db.prepare('SELECT * FROM reservations WHERE id = ?').get(Number(c.req.param('id'))) as
+       | ReservationRow
+-- 
+2.56.0.windows.4
+

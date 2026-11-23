@@ -1,0 +1,349 @@
+{
+  "generated_at": "2026-11-23T00:14:20Z",
+  "iteration": 1,
+  "lineage": "dc560c0f4f03|main|",
+  "snapshot": {
+    "sha256": "17773dc18172e6599cb610a14508f2fefb903f27e8a49d2b09d8d24eb0b716cc",
+    "files": [
+      "README.md",
+      "src/app.ts",
+      "src/db.ts",
+      "src/lib/errors.ts",
+      "src/lib/time.ts",
+      "src/repositories/reservations.ts",
+      "src/routes/reservations.ts",
+      "tests/helpers.ts",
+      "tests/reservations.test.ts",
+      "tests/rooms.test.ts",
+      "tests/db.test.ts",
+      "tests/recurring.test.ts"
+    ],
+    "over_budget": false,
+    "budget_chars": 41033,
+    "scope": "whole",
+    "recheck": false,
+    "round_id": "65ab685a134a453e91ea266d77719829"
+  },
+  "coverage": {
+    "round": "complete",
+    "change": "complete",
+    "unverified_since": null,
+    "change_chars": 41033,
+    "inline_chars": 400000
+  },
+  "reviewers": [
+    {
+      "id": "claude-general",
+      "provider": "claude",
+      "role": "general",
+      "model": "opus",
+      "status": "ok",
+      "error": "",
+      "duration_seconds": 34.48,
+      "findings": 2,
+      "report": ".ai/workflows/a23f5edc1be9/reviews/claude-general.md",
+      "invoked": true,
+      "delivery": "inline",
+      "change_chars": 41033,
+      "inline_chars": 400000,
+      "snapshot": "17773dc18172",
+      "over_budget": false,
+      "budget_chars": 41033,
+      "usage": {
+        "input_tokens": 10,
+        "output_tokens": 2721,
+        "total_tokens": null,
+        "cache_read_tokens": 142639,
+        "cache_write_tokens": 36156,
+        "cost_usd": 0.37223580000000006,
+        "billed_tokens": 38887,
+        "prompt_chars": 48408,
+        "tool_uses": 7,
+        "tool_uses_by_name": {
+          "Read": 6,
+          "Grep": 1
+        },
+        "tool_output_chars": 22157,
+        "source": "claude result event",
+        "measured": true
+      }
+    },
+    {
+      "id": "codex-general",
+      "provider": "codex",
+      "role": "general",
+      "model": "gpt-6.1-sol",
+      "status": "ok",
+      "error": "",
+      "duration_seconds": 40.75,
+      "findings": 1,
+      "report": ".ai/workflows/a23f5edc1be9/reviews/codex-general.md",
+      "invoked": true,
+      "delivery": "inline",
+      "change_chars": 41033,
+      "inline_chars": 400000,
+      "snapshot": "17773dc18172",
+      "over_budget": false,
+      "budget_chars": 41033,
+      "usage": {
+        "input_tokens": null,
+        "output_tokens": null,
+        "total_tokens": 35704,
+        "cache_read_tokens": null,
+        "cache_write_tokens": null,
+        "cost_usd": null,
+        "billed_tokens": 35704,
+        "prompt_chars": 48407,
+        "tool_uses": null,
+        "tool_uses_by_name": null,
+        "tool_output_chars": null,
+        "source": "codex output",
+        "measured": true
+      }
+    },
+    {
+      "id": "claude-security",
+      "provider": "claude",
+      "role": "security",
+      "model": "sonnet",
+      "status": "ok",
+      "error": "",
+      "duration_seconds": 11.84,
+      "findings": 0,
+      "report": ".ai/workflows/a23f5edc1be9/reviews/claude-security.md",
+      "invoked": true,
+      "delivery": "inline",
+      "change_chars": 41033,
+      "inline_chars": 400000,
+      "snapshot": "17773dc18172",
+      "over_budget": false,
+      "budget_chars": 41033,
+      "usage": {
+        "input_tokens": 2,
+        "output_tokens": 824,
+        "total_tokens": null,
+        "cache_read_tokens": 3223,
+        "cache_write_tokens": 24830,
+        "cost_usd": 0.1078863,
+        "billed_tokens": 25656,
+        "prompt_chars": 48410,
+        "tool_uses": 0,
+        "tool_uses_by_name": {},
+        "tool_output_chars": 0,
+        "source": "claude result event",
+        "measured": true
+      }
+    },
+    {
+      "id": "claude-test",
+      "provider": "claude",
+      "role": "test",
+      "model": "sonnet",
+      "status": "ok",
+      "error": "",
+      "duration_seconds": 32.48,
+      "findings": 5,
+      "report": ".ai/workflows/a23f5edc1be9/reviews/claude-test.md",
+      "invoked": true,
+      "delivery": "inline",
+      "change_chars": 41033,
+      "inline_chars": 400000,
+      "snapshot": "17773dc18172",
+      "over_budget": false,
+      "budget_chars": 41033,
+      "usage": {
+        "input_tokens": 6,
+        "output_tokens": 2970,
+        "total_tokens": null,
+        "cache_read_tokens": 60802,
+        "cache_write_tokens": 27419,
+        "cost_usd": 0.14546820000000002,
+        "billed_tokens": 30395,
+        "prompt_chars": 48384,
+        "tool_uses": 2,
+        "tool_uses_by_name": {
+          "Grep": 1,
+          "Read": 1
+        },
+        "tool_output_chars": 2844,
+        "source": "claude result event",
+        "measured": true
+      }
+    }
+  ],
+  "counts": {
+    "findings_total": 8,
+    "by_severity": {
+      "critical": 0,
+      "high": 0,
+      "medium": 3,
+      "low": 5
+    },
+    "duplicates_merged": 0,
+    "reviewers_total": 4,
+    "reviewers_ok": 4,
+    "reviewers_partial": 0,
+    "reviewers_failed": 0,
+    "snapshot_reviewers_total": 4,
+    "snapshot_reviewers_ok": 4,
+    "snapshot_reviewers_partial": 0,
+    "snapshot_reviewers_failed": 0,
+    "duplicate_candidates": 0
+  },
+  "duplicate_candidates": [],
+  "findings": [
+    {
+      "severity": "medium",
+      "file": "tests/recurring.test.ts",
+      "line": "94-101",
+      "category": "tests",
+      "problem": "Only `count` values 1 and 27 are rejected, and no test creates a series with `count: 26`. The upper bound has no accepting test. Non-integer cases such as `null`, `0`, `-1` and `NaN` are also missing.",
+      "impact": "Changing `count > MAX_SERIES_COUNT` to `>=` (so 26 is rejected) would pass every test. That breaks decisions.md#Q3.",
+      "evidence": "`for (const count of [1, 27, 2.5, '3', undefined])`. No success case uses `count: 26`.",
+      "recommended_fix": "Add a test that `count: 26` returns 201 with 26 reservations in date order. Add `null` and `0` to the rejected list.",
+      "reported_by": [
+        "claude-test"
+      ],
+      "duplicate_count": 1,
+      "id": "F1",
+      "triage": "accepted",
+      "triage_note": "cheap test gaps on the new code paths",
+      "key": "tests/recurring.test.ts|only count values 1 and 27 are rejected and no test creates a series with count 26 the upper bound has no accepting test non integer cases such as null 0 1 and nan are also missing",
+      "triage_set_at": "2026-11-23T00:14:41Z"
+    },
+    {
+      "severity": "medium",
+      "file": "tests/recurring.test.ts",
+      "line": "12-24 (POST describe)",
+      "category": "tests",
+      "problem": "`POST /reservations/recurring` has no test for an invalid JSON body or a non-object body (array, `null`, a string). That path was moved into the new shared `readJsonObject`. Missing `roomId` or `startAt` and a missing `X-User-Id` on the recurring route are also not covered. The 401 test covers only the no-user case.",
+      "impact": "If `readJsonObject` is not called on the new route, a malformed body would return 500 or a TypeError instead of `400 invalid_json`. Nothing would fail.",
+      "evidence": "The new route calls `await readJsonObject(c)`. No recurring test sends a malformed body.",
+      "recommended_fix": "Add cases for a raw non-JSON body, `[]` and `null`, each expecting `400 invalid_json`.",
+      "reported_by": [
+        "claude-test"
+      ],
+      "duplicate_count": 1,
+      "id": "F2",
+      "triage": "accepted",
+      "triage_note": "cheap test gaps on the new code paths",
+      "key": "tests/recurring.test.ts|post reservations recurring has no test for an invalid json body or a non object body array null a string that path was moved into the new shared readjsonobject missing roomid or startat and a missing",
+      "triage_set_at": "2026-11-23T00:14:41Z"
+    },
+    {
+      "severity": "medium",
+      "file": "tests/rooms.test.ts",
+      "line": "53-66",
+      "category": "tests",
+      "problem": "The midnight-crossing test asserts only `busy`. It never asserts `free`, which `rooms.ts:41-47` computes from the clipped intervals.",
+      "impact": "A bug in the free gaps for a clipped reservation would go unnoticed. One example is a cursor that stops at the clipped end, or a `free` entry for 00:00–00:00 on 12-04. The \"touches the day\" test checks `free` only for the empty case.",
+      "evidence": "The test checks `first.body.busy` and `second.body.busy` only.",
+      "recommended_fix": "Assert `free` for 12-03 (`00:00`–`22:00`) and for 12-04 (`02:00`–`24:00`).",
+      "reported_by": [
+        "claude-test"
+      ],
+      "duplicate_count": 1,
+      "id": "F3",
+      "triage": "accepted",
+      "triage_note": "cheap test gaps on the new code paths",
+      "key": "tests/rooms.test.ts|the midnight crossing test asserts only busy it never asserts free which rooms ts 41 47 computes from the clipped intervals",
+      "triage_set_at": "2026-11-23T00:14:41Z"
+    },
+    {
+      "severity": "low",
+      "file": "src/db.ts",
+      "line": "33-36",
+      "category": "concurrency",
+      "problem": "The upgrade reads `PRAGMA table_info` and then runs `ALTER TABLE` as two separate steps, with no transaction and no handling for a \"duplicate column\" error. If two processes open the same old database file at the same moment, both can see that `series_id` is missing, and the second `ALTER` fails.",
+      "impact": "One of the processes throws inside `openDb` and does not start. This can only happen on the first start after the upgrade, and only if processes start in parallel (for example several workers or a rolling restart).",
+      "evidence": "`if (!columns.some((column) => column.name === 'series_id')) {`<br>`  db.exec('ALTER TABLE reservations ADD COLUMN series_id ...');`",
+      "recommended_fix": "Run the check and the `ALTER` inside `BEGIN IMMEDIATE … COMMIT`, or catch the \"duplicate column name\" error and ignore it.",
+      "reported_by": [
+        "claude-general"
+      ],
+      "duplicate_count": 1,
+      "id": "F4",
+      "triage": "rejected",
+      "triage_note": "server is a single process (src/index.ts); concurrent first-open of an old file is out of scope",
+      "key": "src/db.ts|the upgrade reads pragma table info and then runs alter table as two separate steps with no transaction and no handling for a duplicate column error if two processes open the same old database file at",
+      "triage_set_at": "2026-11-23T00:14:43Z"
+    },
+    {
+      "severity": "low",
+      "file": "src/routes/reservations.ts",
+      "line": "202-210",
+      "category": "maintainability",
+      "problem": "The change moves body parsing into `readJsonObject` and uses it in `POST /` and `POST /recurring`, but `PATCH /:id` still has its own copy of the same try/catch and object check.",
+      "impact": "There are now two copies of the `invalid_json` handling. A future change to one copy can make PATCH answer differently from the two POST routes.",
+      "evidence": "`let body: Record<string, unknown>;`<br>`try { body = await c.req.json(); } catch { throw new HttpError(400, 'invalid_json', ...`",
+      "recommended_fix": "Replace lines 202-210 with `const body = await readJsonObject(c);`.",
+      "reported_by": [
+        "claude-general"
+      ],
+      "duplicate_count": 1,
+      "id": "F5",
+      "triage": "rejected",
+      "triage_note": "plan decision D11: PATCH is deliberately left untouched",
+      "key": "src/routes/reservations.ts|the change moves body parsing into readjsonobject and uses it in post and post recurring but patch id still has its own copy of the same try catch and object check",
+      "triage_set_at": "2026-11-23T00:14:43Z"
+    },
+    {
+      "severity": "low",
+      "file": "src/routes/reservations.ts",
+      "line": "69-73",
+      "category": "correctness",
+      "problem": "Generated occurrences can cross into year 10000, outside the four-digit year format supported by validation and timestamp comparisons. Validating only the first occurrence misses this boundary.",
+      "impact": "A two-occurrence series starting `9999-12-30T10:00:00+09:00` returns reservations in reverse chronological order with a malformed second timestamp. Series cancellation returns 204 but leaves the second, future occurrence behind.",
+      "evidence": "Lines 70-73 shift dates without checking the resulting year. An in-memory reproduction returned `+010000-01-06T10:00+09:00` first; after series deletion, its database row remained.",
+      "recommended_fix": "Before opening the transaction, reject generated occurrences outside the supported four-digit year range with `400 invalid_time`. Add a regression test spanning year 9999.",
+      "reported_by": [
+        "codex-general"
+      ],
+      "duplicate_count": 1,
+      "id": "F6",
+      "triage": "accepted",
+      "triage_note": "verified: occurrences are shifted past 9999-12-31 without a check; reject with 400 invalid_time when the last occurrence leaves the 4-digit year range",
+      "key": "src/routes/reservations.ts|generated occurrences can cross into year 10000 outside the four digit year format supported by validation and timestamp comparisons validating only the first occurrence misses this boundary",
+      "triage_set_at": "2026-11-23T00:14:40Z"
+    },
+    {
+      "severity": "low",
+      "file": "tests/recurring.test.ts",
+      "line": "258-270",
+      "category": "tests",
+      "problem": "Rollback is checked only for conflicts found before any insert. No test covers a failure after `INSERT INTO reservation_series`, for example an insert error partway through the loop. The `BEGIN IMMEDIATE`/`ROLLBACK` path is therefore untested where it matters. There is also no check that the connection stays usable after a 409. The retry in \"only the last week conflicts\" partly covers that.",
+      "impact": "Removing the transaction would still pass. The conflicts are all found before the first write, so atomicity is never exercised.",
+      "evidence": "`const before = counts(); ... expect(counts()).toEqual(before);` runs only on the conflict path.",
+      "recommended_fix": "Force a mid-loop failure, for example with a trigger or a stubbed `now`, and assert that no rows are left in `reservation_series` or `reservations`.",
+      "reported_by": [
+        "claude-test"
+      ],
+      "duplicate_count": 1,
+      "id": "F7",
+      "triage": "accepted",
+      "triage_note": "the BEGIN/ROLLBACK path is the plan's named risk; a test trigger that aborts a mid-loop insert exercises it",
+      "key": "tests/recurring.test.ts|rollback is checked only for conflicts found before any insert no test covers a failure after insert into reservation series for example an insert error partway through the loop the begin immediate ro",
+      "triage_set_at": "2026-11-23T00:14:42Z"
+    },
+    {
+      "severity": "low",
+      "file": "tests/recurring.test.ts",
+      "line": "253-262",
+      "category": "tests",
+      "problem": "The series id cases are `'999'`, `'abc'`, `'1e0'`, `'0x1'`, `'01'`, `'0'` and `'9007199254740993'`. `'-1'`, `'1.0'`, `'+1'` and `' 1'` (which `Number()` accepts) are missing. The \"someone else's series\" check is also tested only against a real id, not against a non-canonical form.",
+      "impact": "The canonical-form guard is only partly pinned. Negative and decimal forms could be accepted and map to a real series without a test failing.",
+      "evidence": "`for (const id of ['999', 'abc', '1e0', '0x1', '01', '0', '9007199254740993'])`",
+      "recommended_fix": "Add `'-1'`, `'1.0'`, `'+1'` and `'%201'` to the list.",
+      "reported_by": [
+        "claude-test"
+      ],
+      "duplicate_count": 1,
+      "id": "F8",
+      "triage": "accepted",
+      "triage_note": "cheap test gaps on the new code paths",
+      "key": "tests/recurring.test.ts|the series id cases are 999 abc 1e0 0x1 01 0 and 9007199254740993 1 1 0 1 and 1 which number accepts are missing the someone else s series check is also tested only against a real id not against a non",
+      "triage_set_at": "2026-11-23T00:14:41Z"
+    }
+  ],
+  "pre_existing": []
+}

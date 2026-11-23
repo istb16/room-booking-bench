@@ -1,0 +1,36 @@
+Source: effective (project: none, global: C:\Projects\room-booking-bench-runs\home\config.yaml)
+Preset: standard (global; fitted to claude, codex, agy)
+
+Configuration
+
+  Orchestrator
+    claude / sonnet / latest
+  Architect
+    claude / fable / latest
+  Implementer
+    claude / opus / latest
+  Review Fixer
+    claude / opus / latest
+  Reviews
+    1. claude / opus / latest / general / claude-general
+    2. codex / recommended-coding / latest / general / codex-general
+    3. claude / sonnet / latest / security / claude-security (opus when high-risk)
+    4. claude / sonnet / latest / test / claude-test
+    design review: auto  (review.design.enabled)
+    optimization level: balanced  (optimization.level)
+    skip unneeded roles: on  (optimization.skip_unneeded_roles)
+    plan approval: auto (asks unless nobody is watching and the plan is low-risk)  (design.require_approval)
+    design questions: off  (design.ask_questions)
+  Design reviews
+    1. claude / sonnet / latest / general / claude-general (opus when high-risk)
+    2. claude / sonnet / latest / security / claude-security
+    3. claude / sonnet / latest / test / claude-test
+  Deadlines
+    Orchestrator: 1800s (default)  (run.timeout_seconds.orchestrator)
+    Architect: 1800s (default)  (run.timeout_seconds.architect)
+    Implementer: 3600s (default)  (run.timeout_seconds.implementer)
+    Review Fixer: 1800s (default)  (run.timeout_seconds.review_fixer)
+    Reviewers: 1800s (default)  (review.timeout_seconds)
+  Reply language: ja  (language.reply)
+  Progress: auto, every 180s, stuck notice after 600s  (progress.*)
+Providers: claude (built-in), codex (built-in)

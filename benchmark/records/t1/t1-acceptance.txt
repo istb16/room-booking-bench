@@ -1,0 +1,19 @@
+ ✓ changes only the fields that are sent 32ms
+ ✓ keeps the change (GET returns the new values) 3ms
+ ✓ trims the title like POST 2ms
+ ✓ does not count the reservation itself as a conflict 2ms
+ ✓ rejects a change that overlaps another reservation 2ms
+ ✓ allows touching ends 2ms
+ ✓ checks conflicts in the new room when the room changes 2ms
+ ✓ rejects a room that does not exist 2ms
+ ✓ applies the 8-hour limit to the merged times 2ms
+ ✓ rejects an end before the kept start 3ms
+ ✓ rejects times off the 15-minute grid and malformed times 3ms
+ ✓ rejects moving the start into the past 1ms
+ ✓ rejects an empty or invalid title 1ms
+ ✓ rejects a body with none of the fields 1ms
+ ✓ only lets the owner change it 1ms
+ ✓ returns 404 for a reservation that does not exist 1ms
+ ✓ does not change a reservation that has started 1ms
+ ✓ requires a user 1ms
+      Tests  18 passed (18)

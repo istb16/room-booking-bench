@@ -1,0 +1,420 @@
+{
+  "generated_at": "2026-11-22T14:02:02Z",
+  "iteration": 2,
+  "lineage": "827f4bf81233|main|",
+  "snapshot": {
+    "sha256": "9aef64931c89e660b16e5846f77ed891ef2fc0f4c45f3e4c6d0e2a87f4ff4cb7",
+    "files": [
+      ".ai/workflows/2db4e1e9f635/plan.md"
+    ],
+    "over_budget": false,
+    "budget_chars": 27832,
+    "round_id": "ed9efbcb3ed74be8aeec85c9826ddf0f"
+  },
+  "coverage": {
+    "round": "complete",
+    "change": "complete",
+    "unverified_since": null,
+    "change_chars": 21456,
+    "inline_chars": 400000
+  },
+  "reviewers": [
+    {
+      "id": "claude-general",
+      "provider": "claude",
+      "role": "general",
+      "model": "opus",
+      "status": "ok",
+      "error": "",
+      "duration_seconds": 70.54,
+      "findings": 4,
+      "report": ".ai/workflows/2db4e1e9f635/reviews/design/claude-general.md",
+      "invoked": true,
+      "delivery": "inline",
+      "change_chars": 21456,
+      "inline_chars": 400000,
+      "snapshot": "9aef64931c89",
+      "over_budget": false,
+      "budget_chars": 27832,
+      "usage": {
+        "input_tokens": 8,
+        "output_tokens": 7186,
+        "total_tokens": null,
+        "cache_read_tokens": 78185,
+        "cache_write_tokens": 27638,
+        "cost_usd": 0.38049299999999997,
+        "billed_tokens": 34832,
+        "prompt_chars": 32342,
+        "tool_uses": 12,
+        "tool_uses_by_name": {
+          "Read": 10,
+          "Glob": 1,
+          "Grep": 1
+        },
+        "tool_output_chars": 19074,
+        "source": "claude result event",
+        "measured": true
+      },
+      "model_slot": "high-risk"
+    },
+    {
+      "id": "claude-security",
+      "provider": "claude",
+      "role": "security",
+      "model": "sonnet",
+      "status": "ok",
+      "error": "",
+      "duration_seconds": 16.3,
+      "findings": 1,
+      "report": ".ai/workflows/2db4e1e9f635/reviews/design/claude-security.md",
+      "invoked": true,
+      "delivery": "inline",
+      "change_chars": 21456,
+      "inline_chars": 400000,
+      "snapshot": "9aef64931c89",
+      "over_budget": false,
+      "budget_chars": 27832,
+      "usage": {
+        "input_tokens": 4,
+        "output_tokens": 1178,
+        "total_tokens": null,
+        "cache_read_tokens": 23826,
+        "cache_write_tokens": 18663,
+        "cost_usd": 0.0888226,
+        "billed_tokens": 19845,
+        "prompt_chars": 32181,
+        "tool_uses": 3,
+        "tool_uses_by_name": {
+          "Read": 3
+        },
+        "tool_output_chars": 6519,
+        "source": "claude result event",
+        "measured": true
+      }
+    },
+    {
+      "id": "claude-test",
+      "provider": "claude",
+      "role": "test",
+      "model": "sonnet",
+      "status": "ok",
+      "error": "",
+      "duration_seconds": 55.97,
+      "findings": 5,
+      "report": ".ai/workflows/2db4e1e9f635/reviews/design/claude-test.md",
+      "invoked": true,
+      "delivery": "inline",
+      "change_chars": 21456,
+      "inline_chars": 400000,
+      "snapshot": "9aef64931c89",
+      "over_budget": false,
+      "budget_chars": 27832,
+      "usage": {
+        "input_tokens": 6,
+        "output_tokens": 6636,
+        "total_tokens": null,
+        "cache_read_tokens": 48243,
+        "cache_write_tokens": 24244,
+        "cost_usd": 0.1681723,
+        "billed_tokens": 30886,
+        "prompt_chars": 32180,
+        "tool_uses": 7,
+        "tool_uses_by_name": {
+          "Read": 7
+        },
+        "tool_output_chars": 13523,
+        "source": "claude result event",
+        "measured": true
+      }
+    }
+  ],
+  "counts": {
+    "findings_total": 10,
+    "by_severity": {
+      "critical": 0,
+      "high": 0,
+      "medium": 3,
+      "low": 7
+    },
+    "duplicates_merged": 0,
+    "reviewers_total": 3,
+    "reviewers_ok": 3,
+    "reviewers_partial": 0,
+    "reviewers_failed": 0,
+    "snapshot_reviewers_total": 3,
+    "snapshot_reviewers_ok": 3,
+    "snapshot_reviewers_partial": 0,
+    "snapshot_reviewers_failed": 0,
+    "duplicate_candidates": 5
+  },
+  "duplicate_candidates": [
+    {
+      "ids": [
+        "F3",
+        "F6"
+      ],
+      "file": "plan.md#Test Strategy",
+      "shared_code": [
+        "src/routes/reservations.ts:28",
+        "end_at",
+        "reservations.ts"
+      ],
+      "specificity": 2
+    },
+    {
+      "ids": [
+        "F3",
+        "F7"
+      ],
+      "file": "plan.md#Test Strategy",
+      "shared_code": [
+        "reservations.ts"
+      ],
+      "specificity": 6
+    },
+    {
+      "ids": [
+        "F6",
+        "F7"
+      ],
+      "file": "plan.md#Test Strategy",
+      "shared_code": [
+        "reservations.ts"
+      ],
+      "specificity": 6
+    },
+    {
+      "ids": [
+        "F6",
+        "F8"
+      ],
+      "file": "plan.md#Test Strategy",
+      "shared_code": [
+        "reservations.ts"
+      ],
+      "specificity": 6
+    },
+    {
+      "ids": [
+        "F7",
+        "F8"
+      ],
+      "file": "plan.md#Test Strategy",
+      "shared_code": [
+        "reservations.ts"
+      ],
+      "specificity": 6
+    }
+  ],
+  "findings": [
+    {
+      "severity": "medium",
+      "file": "plan.md#Added in this revision",
+      "line": "n/a",
+      "category": "tests",
+      "problem": "The new `seedReservation(db, row)` helper does not say which columns it fills or what format the times take. Every time comparison in the SQL compares strings, and the plan writes seeded times in shorthand like `2026-11-30T01:00Z`.",
+      "impact": "If a row is seeded with a non-canonical string, the comparisons go wrong. For example, `'2026-12-01T00:00Z'` sorts after `'2026-12-01T00:00:00.000Z'`, so `end_at > now` holds when the end equals now. List and DELETE tests could then pin the wrong behaviour. Leaving out `created_at` or using an unknown `room_id` makes the insert throw.",
+      "evidence": "`src/repositories/reservations.ts:8-12` says start/end are in UTC `toISOString()` form. `src/db.ts:8,17,22` sets `foreign_keys = ON`, the `room_id` reference and `created_at NOT NULL`. The plan's seeded rows read \"`2026-11-30T01:00Z`–`02:00Z`\".",
+      "recommended_fix": "Define the helper to take `Date`s and write `start_at`, `end_at` and `created_at` via `toISOString()`, with `room_id` set to a seeded room (1–3). Use only this helper to seed.",
+      "reported_by": [
+        "claude-general"
+      ],
+      "duplicate_count": 1,
+      "id": "F1",
+      "triage": "accepted",
+      "triage_note": "SQL compares ISO strings; seeding helper must write toISOString() values from Dates.",
+      "key": "plan.md#Added in this revision|the new seedreservation db row helper does not say which columns it fills or what format the times take every time comparison in the sql compares strings and the plan writes seeded times in shorthand ",
+      "triage_set_at": "2026-11-22T14:02:15Z"
+    },
+    {
+      "severity": "medium",
+      "file": "plan.md#Test Strategy",
+      "line": "n/a",
+      "category": "tests",
+      "problem": "Every `invalid_time` case varies only `startAt`: omitted, `5`, no offset, and 10:05. No case makes only `endAt` invalid or off the 15-minute boundary.",
+      "impact": "A refactor that drops `!endAt` or `isQuarterHour(endAt)` from the checks at `src/routes/reservations.ts:68,71` would pass every listed test.",
+      "evidence": "Plan: \"`startAt` omitted, `startAt: 5` and `startAt: '2026-12-02T10:00:00'`\"; \"`startAt` at 10:05\". The code has `!startAt || !endAt` (`:68`) and `!isQuarterHour(startAt) || !isQuarterHour(endAt)` (`:71`).",
+      "recommended_fix": "Add HTTP cases with a valid `startAt` and `endAt` omitted, `endAt` without an offset, and `endAt` at 11:05. Each must give the exact `invalid_time` message. Add one case with seconds on a quarter-hour minute, `10:00:30`.",
+      "reported_by": [
+        "claude-test"
+      ],
+      "duplicate_count": 1,
+      "id": "F2",
+      "triage": "accepted",
+      "triage_note": "endAt-only invalid cases are unpinned; add a few.",
+      "key": "plan.md#Test Strategy|every invalid time case varies only startat omitted 5 no offset and 10 05 no case makes only endat invalid or off the 15 minute boundary",
+      "triage_set_at": "2026-11-22T14:02:16Z"
+    },
+    {
+      "severity": "medium",
+      "file": "plan.md#Test Strategy",
+      "line": "n/a",
+      "category": "tests",
+      "problem": "The list test covers started-but-not-ended and ended rows, but not a row whose `end_at` equals `now`. That is the `end_at > ?` boundary, and neither the HTTP nor the service list test pins it.",
+      "impact": "Changing the comparison to `>=` in `findUpcomingForUser` would go unnoticed. A reservation that ends exactly now would start to appear in the list.",
+      "evidence": "Plan: \"a seeded started-but-not-ended row included and a seeded ended row excluded\". The SQL is `end_at > ?` (`src/routes/reservations.ts:28`).",
+      "recommended_fix": "Seed a row with `end_at = 2026-12-01T00:00:00.000Z` (== NOW) and assert it is excluded. Seed one with `end_at` one minute later and assert it is included. Do this at both HTTP and service level.",
+      "reported_by": [
+        "claude-test"
+      ],
+      "duplicate_count": 1,
+      "id": "F3",
+      "triage": "accepted",
+      "triage_note": "end_at == now list boundary missing (also requested in round 1 F3).",
+      "key": "plan.md#Test Strategy|the list test covers started but not ended and ended rows but not a row whose end at equals now that is the end at boundary and neither the http nor the service list test pins it",
+      "possible_duplicates": [
+        "F6",
+        "F7"
+      ],
+      "triage_set_at": "2026-11-22T14:02:16Z"
+    },
+    {
+      "severity": "low",
+      "file": "plan.md#Decisions",
+      "line": "n/a",
+      "category": "completeness",
+      "problem": "Decision 7, putting the `rooms`-table lookup in the reservations repository as `roomExists`, is credited to the user. The request only says \"All SQL for reservations goes to `src/repositories/reservations.ts`\". A lookup on the `rooms` table is the planner's own reading.",
+      "impact": "Decisions marked \"User\" are treated as fixed. That would block a later reviewer from challenging where a rooms query belongs.",
+      "evidence": "`src/routes/reservations.ts:57` has `SELECT id FROM rooms WHERE id = ?`. Decision 7 is marked \"User (orchestrator's reading of the request)\".",
+      "recommended_fix": "Change \"By\" to \"Me\". Give the reason as keeping `rooms.ts` untouched and avoiding a new rooms repository.",
+      "reported_by": [
+        "claude-general"
+      ],
+      "duplicate_count": 1,
+      "id": "F4",
+      "triage": "rejected",
+      "triage_note": "The owner's original request (Japanese) says SQL is collected in src/repositories/reservations.ts, with no carve-out; crediting the user is correct.",
+      "key": "plan.md#Decisions|decision 7 putting the rooms table lookup in the reservations repository as roomexists is credited to the user the request only says all sql for reservations goes to src repositories reservations ts a",
+      "triage_set_at": "2026-11-22T14:02:16Z"
+    },
+    {
+      "severity": "low",
+      "file": "plan.md#Implementation Steps",
+      "line": "n/a",
+      "category": "tests",
+      "problem": "The malformed-JSON case calls `app.request` directly, outside the `call` helper, and does not say to send `X-User-Id`. `requireUser` runs before the route.",
+      "impact": "Without the header the request gets 401 `unauthorized` instead of 400 `invalid_json`. Step 2 would then fail, or someone might \"correct\" the expected literal to 401.",
+      "evidence": "`src/app.ts:24` has `app.use('*', requireUser)`. `src/auth.ts:12` throws a 401 when the header is missing. The plan says \"Use `app.request` directly for the malformed-JSON case.\"",
+      "recommended_fix": "State that the raw request sends `X-User-Id: alice` and `Content-Type: application/json` with the body `{`.",
+      "reported_by": [
+        "claude-general"
+      ],
+      "duplicate_count": 1,
+      "id": "F5",
+      "triage": "accepted",
+      "triage_note": "Raw request must send X-User-Id or it would get 401 instead of invalid_json.",
+      "key": "plan.md#Implementation Steps|the malformed json case calls app request directly outside the call helper and does not say to send x user id requireuser runs before the route",
+      "triage_set_at": "2026-11-22T14:02:17Z"
+    },
+    {
+      "severity": "low",
+      "file": "plan.md#Test Strategy",
+      "line": "n/a",
+      "category": "tests",
+      "problem": "The list test checks a started-but-not-ended row and an ended row. It never checks the strict boundary where `end_at` equals now, which `end_at > ?` depends on.",
+      "impact": "A refactor that changes `>` to `>=` in `findUpcomingForUser` would still pass both the HTTP and service tests.",
+      "evidence": "`src/routes/reservations.ts:28` has `end_at > ?` with `now().toISOString()`. The plan's case reads \"a seeded started-but-not-ended row included and a seeded ended row excluded\".",
+      "recommended_fix": "Add a seeded row with `end_at` equal to `NOW.toISOString()` (`2026-12-01T00:00:00.000Z`) and assert that the list leaves it out.",
+      "reported_by": [
+        "claude-general"
+      ],
+      "duplicate_count": 1,
+      "id": "F6",
+      "triage": "duplicate",
+      "triage_note": "Same as F3.",
+      "key": "plan.md#Test Strategy|the list test checks a started but not ended row and an ended row it never checks the strict boundary where end at equals now which end at depends on",
+      "possible_duplicates": [
+        "F3",
+        "F7",
+        "F8"
+      ],
+      "triage_set_at": "2026-11-22T14:02:17Z"
+    },
+    {
+      "severity": "low",
+      "file": "plan.md#Test Strategy",
+      "line": "n/a",
+      "category": "authz",
+      "problem": "The plan adds `lets any user read a reservation`, which pins GET `/:id` returning any user's title and owner with no ownership check. `getReservation(db, id)` has no `userId` parameter. The plan never flags this as an existing authorization gap that it keeps on purpose.",
+      "impact": "The gap becomes a documented, tested contract. Fixing it later means changing the service signature and a test that reads as the intended rule. The service also trusts the route to supply `userId`, with no check that it is non-empty.",
+      "evidence": "`src/routes/reservations.ts:33-39` has no owner check. The plan has `getReservation(db, id)` and the test \"lets any user read a reservation: 200 with the full body for a non-owner\".",
+      "recommended_fix": "Add a Risks entry saying the missing owner check on GET `/:id` is deliberately preserved and is a candidate for a separate change. Label the test as characterization of current behaviour, not a requirement. Optionally have `getReservation` take `userId` and ignore it.",
+      "reported_by": [
+        "claude-security"
+      ],
+      "duplicate_count": 1,
+      "id": "F7",
+      "triage": "accepted",
+      "triage_note": "Only add a Risks note and label the test as characterization; no behaviour change (out of scope).",
+      "key": "plan.md#Test Strategy|the plan adds lets any user read a reservation which pins get id returning any user s title and owner with no ownership check getreservation db id has no userid parameter the plan never flags this as ",
+      "possible_duplicates": [
+        "F3",
+        "F6",
+        "F8"
+      ],
+      "triage_set_at": "2026-11-22T14:02:18Z"
+    },
+    {
+      "severity": "low",
+      "file": "plan.md#Test Strategy",
+      "line": "n/a",
+      "category": "tests",
+      "problem": "The title length boundary is tested only with unpadded strings. The code trims first and then measures, and no case separates trimmed length from raw length.",
+      "impact": "A refactor that checks `body.title.length` before trimming would pass. The `'  Weekly sync  '` case is far below 100, so it does not catch this.",
+      "evidence": "Code: `body.title.trim()` then `title.length > MAX_TITLE_LENGTH` (`src/routes/reservations.ts:61-62`). Plan: only `'a'.repeat(100)` and `'a'.repeat(101)`.",
+      "recommended_fix": "Add the case `'  ' + 'a'.repeat(100) + '  '`, which must give 201 with the stored title being the 100 characters. Add `' ' + 'a'.repeat(101)`, which must give 400.",
+      "reported_by": [
+        "claude-test"
+      ],
+      "duplicate_count": 1,
+      "id": "F8",
+      "triage": "accepted",
+      "triage_note": "Trim-then-measure order is not pinned.",
+      "key": "plan.md#Test Strategy|the title length boundary is tested only with unpadded strings the code trims first and then measures and no case separates trimmed length from raw length",
+      "possible_duplicates": [
+        "F6",
+        "F7"
+      ],
+      "triage_set_at": "2026-11-22T14:02:18Z"
+    },
+    {
+      "severity": "low",
+      "file": "plan.md#Test Strategy",
+      "line": "n/a",
+      "category": "tests",
+      "problem": "`createReservation reports each rule` is specified only as a table \"using the rejecting inputs of the HTTP cases above\". It names no rows and no expected values. Decision 14 also says the service tests keep one case per rule, which this entry contradicts.",
+      "impact": "The implementer can write a table that omits rules or asserts only the code. `cancelReservation`'s 404 for a missing id also has no service test; only `getReservation` has one.",
+      "evidence": "Plan: \"a table of status, code and message for every rule\"; the service list has `getReservation throws 404 when missing` but no `cancelReservation` 404.",
+      "recommended_fix": "List the table rows by rule: invalid_room_id, invalid_title, the three invalid_time messages, too_long and in_the_past. Each row gets its literal status, code and message. Add `cancelReservation throws 404 reservation_not_found` for a missing id.",
+      "reported_by": [
+        "claude-test"
+      ],
+      "duplicate_count": 1,
+      "id": "F9",
+      "triage": "accepted",
+      "triage_note": "Service rule table must list literal rows; add cancel 404.",
+      "key": "plan.md#Test Strategy|createreservation reports each rule is specified only as a table using the rejecting inputs of the http cases above it names no rows and no expected values decision 14 also says the service tests keep",
+      "triage_set_at": "2026-11-22T14:02:19Z"
+    },
+    {
+      "severity": "low",
+      "file": "plan.md#Test Strategy",
+      "line": "n/a",
+      "category": "tests",
+      "problem": "`treats id forms as before` runs DELETE `1e0` (204) against the same reservation 1 that the other cases read. The plan does not fix the order, so the cases depend on each other. It also lets the expected literals be rewritten to whatever the code returns.",
+      "impact": "If DELETE `1e0` runs before the others, later GET and DELETE cases see a missing row. The 404 results then pass for the wrong reason. The test can no longer tell NaN, `1.5` and `-1` from an id that simply no longer exists.",
+      "evidence": "Plan: \"with alice's reservation 1 present, each case is asserted as a literal\"; \"DELETE `1e0` as alice is expected to give 204\".",
+      "recommended_fix": "Run `1e0` in a separate `it`, or run it last, with a fresh `setup()` for each id form. For the 404 forms, also assert the reservation still exists afterwards (GET 1 gives 200).",
+      "reported_by": [
+        "claude-test"
+      ],
+      "duplicate_count": 1,
+      "id": "F10",
+      "triage": "accepted",
+      "triage_note": "Accept test isolation (fresh setup per id form). Recording literals from the unchanged code is intended characterization, not a defect.",
+      "key": "plan.md#Test Strategy|treats id forms as before runs delete 1e0 204 against the same reservation 1 that the other cases read the plan does not fix the order so the cases depend on each other it also lets the expected liter",
+      "triage_set_at": "2026-11-22T14:02:19Z"
+    }
+  ],
+  "pre_existing": []
+}

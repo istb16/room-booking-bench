@@ -1,0 +1,78 @@
+From 55e95a40d4d3ca05ba881766739322021cad05e7 Mon Sep 17 00:00:00 2001
+From: Takayuki Hirasawa <istb16@gmail.com>
+Date: Sun, 22 Nov 2026 22:16:50 +0900
+Subject: [PATCH] Fix availability for reservations that cross midnight
+
+---
+ src/lib/time.ts                  |  2 +-
+ src/repositories/reservations.ts |  6 +++---
+ tests/rooms.test.ts              | 23 +++++++++++++++++++++++
+ 3 files changed, 27 insertions(+), 4 deletions(-)
+
+diff --git a/src/lib/time.ts b/src/lib/time.ts
+index 5cbedbb..6be430f 100644
+--- a/src/lib/time.ts
++++ b/src/lib/time.ts
+@@ -23,7 +23,7 @@ export function isValidDate(value: unknown): value is string {
+ 
+ /** Start (inclusive) and end (exclusive) of the calendar day `date` (`YYYY-MM-DD`). */
+ export function dayRange(date: string): { from: Date; to: Date } {
+-  const from = new Date(`${date}T00:00:00Z`);
++  const from = new Date(`${date}T00:00:00${OFFSET_LABEL}`);
+   const to = new Date(from.getTime() + DAY_MS);
+   return { from, to };
+ }
+diff --git a/src/repositories/reservations.ts b/src/repositories/reservations.ts
+index 436d804..69ba04d 100644
+--- a/src/repositories/reservations.ts
++++ b/src/repositories/reservations.ts
+@@ -12,9 +12,9 @@ export interface ReservationRow {
+   created_at: string;
+ }
+ 
+-/** Reservations of a room that fall within [from, to), oldest first. */
++/** Reservations of a room that overlap [from, to), oldest first. */
+ export function findForRoomBetween(db: Db, roomId: number, from: Date, to: Date): ReservationRow[] {
+   return db
+-    .prepare('SELECT * FROM reservations WHERE room_id = ? AND start_at >= ? AND start_at < ? ORDER BY start_at')
+-    .all(roomId, from.toISOString(), to.toISOString()) as unknown as ReservationRow[];
++    .prepare('SELECT * FROM reservations WHERE room_id = ? AND start_at < ? AND end_at > ? ORDER BY start_at')
++    .all(roomId, to.toISOString(), from.toISOString()) as unknown as ReservationRow[];
+ }
+diff --git a/tests/rooms.test.ts b/tests/rooms.test.ts
+index 3ebab51..200683c 100644
+--- a/tests/rooms.test.ts
++++ b/tests/rooms.test.ts
+@@ -24,6 +24,29 @@ describe('GET /rooms/:id/availability', () => {
+     ]);
+   });
+ 
++  it('shows a reservation that crosses midnight on both days, cut at midnight', async () => {
++    const { call } = setup();
++    await call('POST', '/reservations', {
++      user: 'alice',
++      body: { roomId: 1, title: 'Late release', startAt: '2026-12-02T22:00:00+09:00', endAt: '2026-12-03T02:00:00+09:00' },
++    });
++    const next = await call('GET', '/rooms/1/availability?date=2026-12-03', { user: 'bob' });
++    expect(next.body.busy).toEqual([expect.objectContaining({ startAt: '2026-12-03T00:00:00+09:00', endAt: '2026-12-03T02:00:00+09:00' })]);
++    expect(next.body.free).toEqual([{ startAt: '2026-12-03T02:00:00+09:00', endAt: '2026-12-04T00:00:00+09:00' }]);
++    const first = await call('GET', '/rooms/1/availability?date=2026-12-02', { user: 'bob' });
++    expect(first.body.busy).toEqual([expect.objectContaining({ startAt: '2026-12-02T22:00:00+09:00', endAt: '2026-12-03T00:00:00+09:00' })]);
++  });
++
++  it('puts an early-morning reservation on its own day', async () => {
++    const { call } = setup();
++    await call('POST', '/reservations', {
++      user: 'alice',
++      body: { roomId: 1, title: 'Early standup', startAt: '2026-12-03T07:00:00+09:00', endAt: '2026-12-03T08:00:00+09:00' },
++    });
++    expect((await call('GET', '/rooms/1/availability?date=2026-12-03', { user: 'bob' })).body.busy).toHaveLength(1);
++    expect((await call('GET', '/rooms/1/availability?date=2026-12-02', { user: 'bob' })).body.busy).toHaveLength(0);
++  });
++
+   it('rejects a bad date', async () => {
+     const { call } = setup();
+     const res = await call('GET', '/rooms/2/availability?date=2026-13-01', { user: 'bob' });
+-- 
+2.56.0.windows.4
+

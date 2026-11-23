@@ -1,0 +1,321 @@
+From 48d00e6004c287c9a8d7ecd0bd52776937614c4e Mon Sep 17 00:00:00 2001
+From: Takayuki Hirasawa <istb16@gmail.com>
+Date: Sun, 22 Nov 2026 22:19:43 +0900
+Subject: [PATCH] Add weekly series of reservations
+
+---
+ README.md                        |   8 ++
+ src/app.ts                       |   2 +-
+ src/db.ts                        |   8 +-
+ src/lib/errors.ts                |   5 +-
+ src/repositories/reservations.ts |   2 +
+ src/routes/reservations.ts       | 128 ++++++++++++++++++++++++-------
+ tests/reservations.test.ts       |  32 ++++++++
+ 7 files changed, 156 insertions(+), 29 deletions(-)
+
+diff --git a/README.md b/README.md
+index bc44bba..035e0c9 100644
+--- a/README.md
++++ b/README.md
+@@ -28,6 +28,8 @@ Errors are JSON: `{ "error": { "code": "conflict", "message": "..." } }`.
+ | `GET` | `/reservations` | The current user's reservations that have not ended yet |
+ | `GET` | `/reservations/:id` | One reservation |
+ | `POST` | `/reservations` | Make a reservation |
++| `POST` | `/reservations/recurring` | Make a weekly series of reservations |
++| `DELETE` | `/reservations/series/:seriesId` | Cancel the rest of a weekly series |
+ | `PATCH` | `/reservations/:id` | Change a reservation |
+ | `DELETE` | `/reservations/:id` | Cancel a reservation |
+ 
+@@ -45,6 +47,12 @@ Only the owner can change or cancel a reservation (`403 forbidden`), and only be
+ 
+ `PATCH /reservations/:id` takes any of `roomId`, `title`, `startAt` and `endAt` (at least one, `400 empty_update` otherwise). Fields that are not sent keep their values, and the result must follow the same rules as a new reservation. The reservation itself does not count as a conflict.
+ 
++### Weekly series
++
++`POST /reservations/recurring` takes `{ "roomId", "title", "startAt", "endAt", "count" }` and makes `count` reservations (2 to 26, `400 invalid_count` otherwise), one a week at the same weekday and time in Japan. Each one follows the rules of a single reservation. If any week overlaps another reservation, none is made: the answer is `409 conflict` with the clashing start times in `error.conflicts`. It answers `201` with `{ "seriesId", "reservations" }`.
++
++Every reservation has a `seriesId` (`null` for a single one). One week can be changed or cancelled on its own with `PATCH` and `DELETE /reservations/:id`; it stays in the series. `DELETE /reservations/series/:seriesId` cancels the weeks that have not started yet (owner only, `404 series_not_found`).
++
+ ### Availability
+ 
+ `GET /rooms/:id/availability?date=2026-12-03` returns the reservations of that room on that day (`busy`, cut to the day) and the gaps between them (`free`), covering the whole day from 00:00 to 24:00.
+diff --git a/src/app.ts b/src/app.ts
+index bd4e9fc..da2bc13 100644
+--- a/src/app.ts
++++ b/src/app.ts
+@@ -15,7 +15,7 @@ export function createApp({ db, now = () => new Date() }: AppOptions) {
+   const app = new Hono<Env>();
+ 
+   app.onError((err, c) => {
+-    if (err instanceof HttpError) return c.json({ error: { code: err.code, message: err.message } }, err.status);
++    if (err instanceof HttpError) return c.json({ error: { code: err.code, message: err.message, ...err.details } }, err.status);
+     console.error(err);
+     return c.json({ error: { code: 'internal', message: 'Internal server error' } }, 500);
+   });
+diff --git a/src/db.ts b/src/db.ts
+index 1ec5880..bdb99c0 100644
+--- a/src/db.ts
++++ b/src/db.ts
+@@ -12,6 +12,11 @@ export function openDb(path = ':memory:'): Db {
+       name TEXT NOT NULL UNIQUE,
+       capacity INTEGER NOT NULL
+     );
++    CREATE TABLE IF NOT EXISTS reservation_series (
++      id INTEGER PRIMARY KEY AUTOINCREMENT,
++      user_id TEXT NOT NULL,
++      created_at TEXT NOT NULL
++    );
+     CREATE TABLE IF NOT EXISTS reservations (
+       id INTEGER PRIMARY KEY AUTOINCREMENT,
+       room_id INTEGER NOT NULL REFERENCES rooms(id),
+@@ -19,7 +24,8 @@ export function openDb(path = ':memory:'): Db {
+       title TEXT NOT NULL,
+       start_at TEXT NOT NULL,
+       end_at TEXT NOT NULL,
+-      created_at TEXT NOT NULL
++      created_at TEXT NOT NULL,
++      series_id INTEGER REFERENCES reservation_series(id)
+     );
+     CREATE INDEX IF NOT EXISTS idx_reservations_room_start ON reservations (room_id, start_at);
+   `);
+diff --git a/src/lib/errors.ts b/src/lib/errors.ts
+index 070e904..7613344 100644
+--- a/src/lib/errors.ts
++++ b/src/lib/errors.ts
+@@ -4,10 +4,13 @@ import type { ContentfulStatusCode } from 'hono/utils/http-status';
+ export class HttpError extends Error {
+   readonly status: ContentfulStatusCode;
+   readonly code: string;
++  /** Extra fields of the error object, e.g. `conflicts` */
++  readonly details: Record<string, unknown>;
+ 
+-  constructor(status: ContentfulStatusCode, code: string, message: string) {
++  constructor(status: ContentfulStatusCode, code: string, message: string, details: Record<string, unknown> = {}) {
+     super(message);
+     this.status = status;
+     this.code = code;
++    this.details = details;
+   }
+ }
+diff --git a/src/repositories/reservations.ts b/src/repositories/reservations.ts
+index 436d804..acc3bdb 100644
+--- a/src/repositories/reservations.ts
++++ b/src/repositories/reservations.ts
+@@ -10,6 +10,8 @@ export interface ReservationRow {
+   /** UTC, `toISOString()` form */
+   end_at: string;
+   created_at: string;
++  /** The weekly series it belongs to, or null for a single reservation */
++  series_id: number | null;
+ }
+ 
+ /** Reservations of a room that fall within [from, to), oldest first. */
+diff --git a/src/routes/reservations.ts b/src/routes/reservations.ts
+index 09540f7..944a166 100644
+--- a/src/routes/reservations.ts
++++ b/src/routes/reservations.ts
+@@ -7,6 +7,9 @@ import type { ReservationRow } from '../repositories/reservations.ts';
+ 
+ const MAX_TITLE_LENGTH = 100;
+ const MAX_DURATION_MS = 8 * 60 * 60 * 1000;
++const MIN_SERIES_COUNT = 2;
++const MAX_SERIES_COUNT = 26;
++const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
+ 
+ function toResponse(row: ReservationRow) {
+   return {
+@@ -16,12 +19,44 @@ function toResponse(row: ReservationRow) {
+     startAt: formatLocal(new Date(row.start_at)),
+     endAt: formatLocal(new Date(row.end_at)),
+     owner: row.user_id,
++    seriesId: row.series_id,
+   };
+ }
+ 
+ export function reservationRoutes(db: Db, now: () => Date) {
+   const app = new Hono<Env>();
+ 
++  // Reads and checks the fields of a new reservation (the rules of POST /reservations).
++  function readNewReservation(body: Record<string, unknown>) {
++    const roomId = body.roomId;
++    if (typeof roomId !== 'number' || !Number.isInteger(roomId)) {
++      throw new HttpError(400, 'invalid_room_id', 'roomId must be an integer');
++    }
++    if (!db.prepare('SELECT id FROM rooms WHERE id = ?').get(roomId)) {
++      throw new HttpError(404, 'room_not_found', 'Room not found');
++    }
++
++    const title = typeof body.title === 'string' ? body.title.trim() : '';
++    if (title.length === 0 || title.length > MAX_TITLE_LENGTH) {
++      throw new HttpError(400, 'invalid_title', `title must be 1 to ${MAX_TITLE_LENGTH} characters`);
++    }
++
++    const startAt = parseInstant(body.startAt);
++    const endAt = parseInstant(body.endAt);
++    if (!startAt || !endAt) {
++      throw new HttpError(400, 'invalid_time', 'startAt and endAt must be ISO 8601 date-times with an offset');
++    }
++    if (!isQuarterHour(startAt) || !isQuarterHour(endAt)) {
++      throw new HttpError(400, 'invalid_time', 'startAt and endAt must be on a 15-minute boundary');
++    }
++    if (endAt <= startAt) throw new HttpError(400, 'invalid_time', 'endAt must be after startAt');
++    if (endAt.getTime() - startAt.getTime() > MAX_DURATION_MS) {
++      throw new HttpError(400, 'too_long', 'A reservation can be at most 8 hours');
++    }
++    if (startAt <= now()) throw new HttpError(400, 'in_the_past', 'startAt must be in the future');
++    return { roomId, title, startAt, endAt };
++  }
++
+   // The current user's reservations that have not ended yet, soonest first.
+   app.get('/', (c) => {
+     const rows = db
+@@ -50,32 +85,7 @@ export function reservationRoutes(db: Db, now: () => Date) {
+       throw new HttpError(400, 'invalid_json', 'Request body must be a JSON object');
+     }
+ 
+-    const roomId = body.roomId;
+-    if (typeof roomId !== 'number' || !Number.isInteger(roomId)) {
+-      throw new HttpError(400, 'invalid_room_id', 'roomId must be an integer');
+-    }
+-    if (!db.prepare('SELECT id FROM rooms WHERE id = ?').get(roomId)) {
+-      throw new HttpError(404, 'room_not_found', 'Room not found');
+-    }
+-
+-    const title = typeof body.title === 'string' ? body.title.trim() : '';
+-    if (title.length === 0 || title.length > MAX_TITLE_LENGTH) {
+-      throw new HttpError(400, 'invalid_title', `title must be 1 to ${MAX_TITLE_LENGTH} characters`);
+-    }
+-
+-    const startAt = parseInstant(body.startAt);
+-    const endAt = parseInstant(body.endAt);
+-    if (!startAt || !endAt) {
+-      throw new HttpError(400, 'invalid_time', 'startAt and endAt must be ISO 8601 date-times with an offset');
+-    }
+-    if (!isQuarterHour(startAt) || !isQuarterHour(endAt)) {
+-      throw new HttpError(400, 'invalid_time', 'startAt and endAt must be on a 15-minute boundary');
+-    }
+-    if (endAt <= startAt) throw new HttpError(400, 'invalid_time', 'endAt must be after startAt');
+-    if (endAt.getTime() - startAt.getTime() > MAX_DURATION_MS) {
+-      throw new HttpError(400, 'too_long', 'A reservation can be at most 8 hours');
+-    }
+-    if (startAt <= now()) throw new HttpError(400, 'in_the_past', 'startAt must be in the future');
++    const { roomId, title, startAt, endAt } = readNewReservation(body);
+ 
+     // Another reservation of the room overlaps [startAt, endAt). Touching ends are fine.
+     const conflict = db
+@@ -94,6 +104,72 @@ export function reservationRoutes(db: Db, now: () => Date) {
+     return c.json(toResponse(row), 201);
+   });
+ 
++  // A weekly series: `count` reservations at the same weekday and time. All or nothing.
++  app.post('/recurring', async (c) => {
++    const userId = c.get('userId');
++    let body: Record<string, unknown>;
++    try {
++      body = await c.req.json();
++    } catch {
++      throw new HttpError(400, 'invalid_json', 'Request body must be JSON');
++    }
++    if (typeof body !== 'object' || body === null || Array.isArray(body)) {
++      throw new HttpError(400, 'invalid_json', 'Request body must be a JSON object');
++    }
++    const count = body.count;
++    if (typeof count !== 'number' || !Number.isInteger(count) || count < MIN_SERIES_COUNT || count > MAX_SERIES_COUNT) {
++      throw new HttpError(400, 'invalid_count', `count must be an integer from ${MIN_SERIES_COUNT} to ${MAX_SERIES_COUNT}`);
++    }
++    const first = readNewReservation(body);
++    const occurrences = Array.from({ length: count }, (_, week) => ({
++      startAt: new Date(first.startAt.getTime() + week * WEEK_MS),
++      endAt: new Date(first.endAt.getTime() + week * WEEK_MS),
++    }));
++
++    const overlaps = db.prepare('SELECT id FROM reservations WHERE room_id = ? AND start_at < ? AND end_at > ? LIMIT 1');
++    const conflicts = occurrences
++      .filter((o) => overlaps.get(first.roomId, o.endAt.toISOString(), o.startAt.toISOString()))
++      .map((o) => formatLocal(o.startAt));
++    if (conflicts.length > 0) {
++      throw new HttpError(409, 'conflict', 'The room is already reserved at some of those times', { conflicts });
++    }
++
++    const created = now().toISOString();
++    db.exec('BEGIN');
++    try {
++      const seriesId = Number(
++        db.prepare('INSERT INTO reservation_series (user_id, created_at) VALUES (?, ?)').run(userId, created).lastInsertRowid,
++      );
++      const insert = db.prepare(
++        'INSERT INTO reservations (room_id, user_id, title, start_at, end_at, created_at, series_id) VALUES (?, ?, ?, ?, ?, ?, ?)',
++      );
++      for (const o of occurrences) {
++        insert.run(first.roomId, userId, first.title, o.startAt.toISOString(), o.endAt.toISOString(), created, seriesId);
++      }
++      db.exec('COMMIT');
++      const rows = db
++        .prepare('SELECT * FROM reservations WHERE series_id = ? ORDER BY start_at')
++        .all(seriesId) as unknown as ReservationRow[];
++      return c.json({ seriesId, reservations: rows.map(toResponse) }, 201);
++    } catch (err) {
++      db.exec('ROLLBACK');
++      throw err;
++    }
++  });
++
++  // Cancel the occurrences of a series that have not started yet.
++  app.delete('/series/:seriesId', (c) => {
++    const series = db.prepare('SELECT * FROM reservation_series WHERE id = ?').get(Number(c.req.param('seriesId'))) as
++      | { id: number; user_id: string }
++      | undefined;
++    if (!series) throw new HttpError(404, 'series_not_found', 'Series not found');
++    if (series.user_id !== c.get('userId')) {
++      throw new HttpError(403, 'forbidden', 'Only the owner can cancel a series');
++    }
++    db.prepare('DELETE FROM reservations WHERE series_id = ? AND start_at > ?').run(series.id, now().toISOString());
++    return c.body(null, 204);
++  });
++
+   // Change a reservation. Any of roomId, title, startAt and endAt; the result must follow the same rules as POST.
+   app.patch('/:id', async (c) => {
+     const row = db.prepare('SELECT * FROM reservations WHERE id = ?').get(Number(c.req.param('id'))) as
+diff --git a/tests/reservations.test.ts b/tests/reservations.test.ts
+index e287a51..49869ba 100644
+--- a/tests/reservations.test.ts
++++ b/tests/reservations.test.ts
+@@ -64,3 +64,35 @@ describe('DELETE /reservations/:id', () => {
+     expect(res.status).toBe(403);
+   });
+ });
++
++describe('POST /reservations/recurring', () => {
++  const weekly = { ...meeting, count: 3 };
++
++  it('makes one reservation a week', async () => {
++    const { call } = setup();
++    const res = await call('POST', '/reservations/recurring', { user: 'alice', body: weekly });
++    expect(res.status).toBe(201);
++    expect(res.body.reservations.map((r: { startAt: string }) => r.startAt)).toEqual([
++      '2026-12-02T10:00:00+09:00',
++      '2026-12-09T10:00:00+09:00',
++      '2026-12-16T10:00:00+09:00',
++    ]);
++  });
++
++  it('makes none when a week clashes', async () => {
++    const { call } = setup();
++    await call('POST', '/reservations', { user: 'bob', body: { ...meeting, startAt: '2026-12-09T10:00:00+09:00', endAt: '2026-12-09T11:00:00+09:00' } });
++    const res = await call('POST', '/reservations/recurring', { user: 'alice', body: weekly });
++    expect(res.status).toBe(409);
++    expect(res.body.error.conflicts).toEqual(['2026-12-09T10:00:00+09:00']);
++    expect((await call('GET', '/reservations', { user: 'alice' })).body.reservations).toHaveLength(0);
++  });
++
++  it('cancels the weeks of a series', async () => {
++    const { call } = setup();
++    const res = await call('POST', '/reservations/recurring', { user: 'alice', body: weekly });
++    expect((await call('DELETE', `/reservations/series/${res.body.seriesId}`, { user: 'bob' })).status).toBe(403);
++    expect((await call('DELETE', `/reservations/series/${res.body.seriesId}`, { user: 'alice' })).status).toBe(204);
++    expect((await call('GET', '/reservations', { user: 'alice' })).body.reservations).toHaveLength(0);
++  });
++});
+-- 
+2.56.0.windows.4
+

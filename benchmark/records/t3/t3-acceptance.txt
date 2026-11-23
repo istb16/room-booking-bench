@@ -1,0 +1,12 @@
+ ✓ T3: POST /reservations keeps its rules, codes and messages > creates and returns the same shape 20ms
+ ✓ T3: POST /reservations keeps its rules, codes and messages > keeps every validation error 4ms
+ ✓ T3: POST /reservations keeps its rules, codes and messages > checks the room before the title, and the title before the times 1ms
+ ✓ T3: POST /reservations keeps its rules, codes and messages > allows exactly 8 hours and touching ends, rejects overlaps 1ms
+ ✓ T3: POST /reservations keeps its rules, codes and messages > accepts other offsets and answers in +09:00 1ms
+ ✓ T3: reading and cancelling keep their behavior > GET /reservations lists the user's reservations that have not ended, soonest first 1ms
+ ✓ T3: reading and cancelling keep their behavior > GET /reservations/:id returns any reservation, or 404 1ms
+ ✓ T3: reading and cancelling keep their behavior > DELETE keeps its checks and order 2ms
+ ✓ T3: the rest of the app is unchanged > requires a valid user on every route 1ms
+ ✓ T3: the rest of the app is unchanged > answers unknown paths with the JSON 404 1ms
+ ✓ T3: the rest of the app is unchanged > lists rooms and shows daytime availability 2ms
+      Tests  11 passed (11)

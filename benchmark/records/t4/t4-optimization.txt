@@ -1,0 +1,64 @@
+Review rounds recorded: 2 (2 ran, 0 refused)
+  levels in force        balanced x2
+  gate verdicts          allow x2
+  panel reduced          0
+  roles skipped          left out x0 of 1 judged
+  re-review seats        left out x0 of 1 judged
+  escalated (high risk)  0
+
+Reviewer runs: 14 (14 reported usage), 412,985 billed
+  code review            8 (8 reported usage), 237,192 billed over 2 round(s), 118,596 each
+  design review          6 (6 reported usage), 175,793 billed over 2 round(s), 87,896 each
+    roles skipped        left out x0 of 2 judged
+
+Tool activity, per run and only over the runs that reported it:
+  code review            3.8 use(s)/run, 14,310.0 observed output chars/run (6 of 8 run(s) reported)
+  design review          6.8 use(s)/run, 15,371.0 observed output chars/run (6 of 6 run(s) reported)
+  Divided by the runs that reported it, never by every reviewer run:
+  Codex reports none, and a mixed panel would otherwise halve the figure
+  for no reason but its composition.
+  Observed output is what the tools printed back, not source read: `wc -l`
+  returns 3 characters for a 200-line file and `cat` returns the file.
+
+Reviewer scorecard, code review: 2 of 2 recorded round(s) had a report to read.
+  claude-general         2 reported: 0 accepted, 2 rejected, 0 duplicate, 0 open; 2 found alone (0 accepted)
+                         2 run(s), 63,218 billed, $0.61 over 2 priced run(s); rates withheld under 10 decided
+  claude-security        0 reported: 0 accepted, 0 rejected, 0 duplicate, 0 open; 0 found alone (0 accepted)
+                         2 run(s), 41,390 billed, $0.18 over 2 priced run(s); rates withheld under 10 decided
+  claude-test            7 reported: 5 accepted, 2 rejected, 0 duplicate, 0 open; 7 found alone (5 accepted)
+                         2 run(s), 62,408 billed, $0.30 over 2 priced run(s); rates withheld under 10 decided (when: re-review; left out of 0 round(s))
+  codex-general          1 reported: 1 accepted, 0 rejected, 0 duplicate, 0 open; 1 found alone (1 accepted)
+                         2 run(s), 70,176 billed, no cost reported; rates withheld under 10 decided
+  panel                  10 reported: 6 accepted, 4 rejected, 0 duplicate, 0 open
+                         8 run(s), 237,192 billed, $1.10 over 6 of 8 run(s); 40% rejected, per accepted withheld under 10 accepted
+  Cost totals are floors: a run that reported nothing adds nothing, and one that reported
+  tokens but no price (Codex) adds no dollars.
+  Found alone is an upper bound on what dropping the reviewer would lose: a duplicate no
+  candidate link joined is counted as found alone.
+  Rates are printed from 10 decided findings; below that the counts stand alone.
+
+Reviewer scorecard, design review: 2 of 2 recorded round(s) had a report to read.
+  claude-general         0 reported: 0 accepted, 0 rejected, 0 duplicate, 0 open; 0 found alone (0 accepted)
+                         2 run(s), 65,485 billed, $0.32 over 2 priced run(s); rates withheld under 10 decided
+  claude-security        2 reported: 2 accepted, 0 rejected, 0 duplicate, 0 open; 2 found alone (2 accepted)
+                         2 run(s), 51,235 billed, $0.23 over 2 priced run(s); rates withheld under 10 decided
+  claude-test            11 reported: 10 accepted, 1 rejected, 0 duplicate, 0 open; 11 found alone (10 accepted)
+                         2 run(s), 59,073 billed, $0.30 over 2 priced run(s); 9% rejected, 5,907 billed / $0.03 per accepted (when: relevance; left out of 0 round(s))
+  panel                  13 reported: 12 accepted, 1 rejected, 0 duplicate, 0 open
+                         6 run(s), 175,793 billed, $0.85 over 6 of 6 run(s); 8% rejected, 14,649 billed / $0.07 per accepted
+  Cost totals are floors: a run that reported nothing adds nothing, and one that reported
+  tokens but no price (Codex) adds no dollars.
+  Found alone is an upper bound on what dropping the reviewer would lose: a duplicate no
+  candidate link joined is counted as found alone.
+  Rates are printed from 10 decided findings; below that the counts stand alone.
+
+Review effort, code and design together: 18 accepted over 4 of 4 recorded round(s); 412,985 billed,
+  $1.95 over 12 priced run(s); 22,943 billed / $0.11 per accepted
+  Added here because both stages count the same thing, a finding the owner accepted; the
+  per-round figures above are not added, because a round of each is a different unit of
+  work. Read it beside the two stage figures: the mix of stages moves it, and it is taken
+  over the readable rounds only.
+
+Architect revisions (cost against each workflow's initial design run):
+  resumed: 2 revisions (2 priced, 2 with ratio) cost ratio to initial 0.80 mean, 0.80 per completed incl. 0 stalled + 0 rejected + 0 failed attempts (0 priced)
+  fresh: 0 revisions (0 priced, 0 with ratio) cost ratio to initial n/a (initial run has no usable cost); 0 stalled + 0 rejected + 0 failed attempts (0 priced)

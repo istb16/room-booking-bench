@@ -1,0 +1,9 @@
+ ✓ shows a reservation that crosses midnight on the next day (the reported case) 24ms
+ ✓ shows the same reservation on its first day, cut at midnight 2ms
+ ✓ shows an early-morning reservation on its own day only 2ms
+ ✓ covers the whole day from 00:00 to 24:00 when the room is empty 1ms
+ ✓ treats midnight as the boundary (a reservation ending at 00:00 is not on the next day) 2ms
+ ✓ lists a mix of reservations in order with the right gaps 2ms
+ ✓ does not show reservations of other rooms 1ms
+ ✓ still shows a daytime reservation as before 1ms
+      Tests  8 passed (8)

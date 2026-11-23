@@ -1,0 +1,13 @@
+/dev-orchestra:dev-orchestra 予約を変更する API を追加してください。
+
+PATCH /reservations/:id で、roomId・title・startAt・endAt のうち、送られたものだけを変えます（送られなかった項目は今の値のまま）。
+
+決まり：
+- 変えられるのは予約した本人だけ（ほかの人なら 403 forbidden）。予約が無ければ 404 reservation_not_found
+- 始まった予約は変えられない（409 already_started）
+- 4 つの項目が 1 つも無いときは 400 empty_update
+- 変えたあとの予約は、POST /reservations と同じ決まりを満たすこと（エラーのコードも POST と同じ。部屋が無い、タイトルの長さ、15 分刻み、終わりが始まりより後、8 時間まで、過去に始まらない、ほかの予約と重ならない）
+- 重なりを調べるときは、変える予約そのものは数えない（自分の時間の中で短くする・ずらすのは OK）
+- 成功したら 200 で、変えたあとの予約を POST と同じ形で返す
+
+README の API の説明とテストも更新してください。

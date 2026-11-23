@@ -1,0 +1,173 @@
+diff --git a/src/lib/time.ts b/src/lib/time.ts
+index 5cbedbb..79963f1 100644
+--- a/src/lib/time.ts
++++ b/src/lib/time.ts
+@@ -21,9 +21,9 @@ export function isValidDate(value: unknown): value is string {
+   return !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === value;
+ }
+ 
+-/** Start (inclusive) and end (exclusive) of the calendar day `date` (`YYYY-MM-DD`). */
++/** Start (inclusive) and end (exclusive) of the calendar day `date` (`YYYY-MM-DD`) in the building's time zone. */
+ export function dayRange(date: string): { from: Date; to: Date } {
+-  const from = new Date(`${date}T00:00:00Z`);
++  const from = new Date(new Date(`${date}T00:00:00Z`).getTime() - OFFSET_MS);
+   const to = new Date(from.getTime() + DAY_MS);
+   return { from, to };
+ }
+diff --git a/src/repositories/reservations.ts b/src/repositories/reservations.ts
+index 436d804..69ba04d 100644
+--- a/src/repositories/reservations.ts
++++ b/src/repositories/reservations.ts
+@@ -12,9 +12,9 @@ export interface ReservationRow {
+   created_at: string;
+ }
+ 
+-/** Reservations of a room that fall within [from, to), oldest first. */
++/** Reservations of a room that overlap [from, to), oldest first. */
+ export function findForRoomBetween(db: Db, roomId: number, from: Date, to: Date): ReservationRow[] {
+   return db
+-    .prepare('SELECT * FROM reservations WHERE room_id = ? AND start_at >= ? AND start_at < ? ORDER BY start_at')
+-    .all(roomId, from.toISOString(), to.toISOString()) as unknown as ReservationRow[];
++    .prepare('SELECT * FROM reservations WHERE room_id = ? AND start_at < ? AND end_at > ? ORDER BY start_at')
++    .all(roomId, to.toISOString(), from.toISOString()) as unknown as ReservationRow[];
+ }
+diff --git a/tests/rooms.test.ts b/tests/rooms.test.ts
+index 3ebab51..1a4d833 100644
+--- a/tests/rooms.test.ts
++++ b/tests/rooms.test.ts
+@@ -24,6 +24,135 @@ describe('GET /rooms/:id/availability', () => {
+     ]);
+   });
+ 
++  it('shows a reservation crossing in from the previous day, clipped to the day', async () => {
++    const { call } = setup();
++    const created = await call('POST', '/reservations', {
++      user: 'alice',
++      body: { roomId: 1, title: 'Night shift', startAt: '2026-12-02T22:00:00+09:00', endAt: '2026-12-03T02:00:00+09:00' },
++    });
++    expect(created.status).toBe(201);
++    const res = await call('GET', '/rooms/1/availability?date=2026-12-03', { user: 'bob' });
++    expect(res.status).toBe(200);
++    expect(res.body.busy).toEqual([
++      expect.objectContaining({ title: 'Night shift', startAt: '2026-12-03T00:00:00+09:00', endAt: '2026-12-03T02:00:00+09:00' }),
++    ]);
++    expect(res.body.free).toEqual([{ startAt: '2026-12-03T02:00:00+09:00', endAt: '2026-12-04T00:00:00+09:00' }]);
++  });
++
++  it('shows a reservation crossing out into the next day on both days', async () => {
++    const { call } = setup();
++    const created = await call('POST', '/reservations', {
++      user: 'alice',
++      body: { roomId: 1, title: 'Late call', startAt: '2026-12-03T23:00:00+09:00', endAt: '2026-12-04T01:00:00+09:00' },
++    });
++    expect(created.status).toBe(201);
++
++    const first = await call('GET', '/rooms/1/availability?date=2026-12-03', { user: 'bob' });
++    expect(first.status).toBe(200);
++    expect(first.body.busy).toEqual([
++      expect.objectContaining({ title: 'Late call', startAt: '2026-12-03T23:00:00+09:00', endAt: '2026-12-04T00:00:00+09:00' }),
++    ]);
++    expect(first.body.free).toEqual([{ startAt: '2026-12-03T00:00:00+09:00', endAt: '2026-12-03T23:00:00+09:00' }]);
++
++    const second = await call('GET', '/rooms/1/availability?date=2026-12-04', { user: 'bob' });
++    expect(second.status).toBe(200);
++    expect(second.body.busy).toEqual([
++      expect.objectContaining({ title: 'Late call', startAt: '2026-12-04T00:00:00+09:00', endAt: '2026-12-04T01:00:00+09:00' }),
++    ]);
++    expect(second.body.free).toEqual([{ startAt: '2026-12-04T01:00:00+09:00', endAt: '2026-12-05T00:00:00+09:00' }]);
++  });
++
++  it('puts an early-morning reservation on its local day, not the previous UTC day', async () => {
++    const { call } = setup();
++    const created = await call('POST', '/reservations', {
++      user: 'alice',
++      body: { roomId: 1, title: 'Early sync', startAt: '2026-12-03T03:00:00+09:00', endAt: '2026-12-03T05:00:00+09:00' },
++    });
++    expect(created.status).toBe(201);
++
++    const sameDay = await call('GET', '/rooms/1/availability?date=2026-12-03', { user: 'bob' });
++    expect(sameDay.status).toBe(200);
++    expect(sameDay.body.busy).toEqual([
++      expect.objectContaining({ title: 'Early sync', startAt: '2026-12-03T03:00:00+09:00', endAt: '2026-12-03T05:00:00+09:00' }),
++    ]);
++    expect(sameDay.body.free).toEqual([
++      { startAt: '2026-12-03T00:00:00+09:00', endAt: '2026-12-03T03:00:00+09:00' },
++      { startAt: '2026-12-03T05:00:00+09:00', endAt: '2026-12-04T00:00:00+09:00' },
++    ]);
++
++    const dayBefore = await call('GET', '/rooms/1/availability?date=2026-12-02', { user: 'bob' });
++    expect(dayBefore.status).toBe(200);
++    expect(dayBefore.body.busy).toEqual([]);
++    expect(dayBefore.body.free).toEqual([{ startAt: '2026-12-02T00:00:00+09:00', endAt: '2026-12-03T00:00:00+09:00' }]);
++  });
++
++  it('does not show a reservation ending exactly at midnight on the next day', async () => {
++    const { call } = setup();
++    const created = await call('POST', '/reservations', {
++      user: 'alice',
++      body: { roomId: 1, title: 'Evening', startAt: '2026-12-02T22:00:00+09:00', endAt: '2026-12-03T00:00:00+09:00' },
++    });
++    expect(created.status).toBe(201);
++
++    const nextDay = await call('GET', '/rooms/1/availability?date=2026-12-03', { user: 'bob' });
++    expect(nextDay.status).toBe(200);
++    expect(nextDay.body.busy).toEqual([]);
++    expect(nextDay.body.free).toEqual([{ startAt: '2026-12-03T00:00:00+09:00', endAt: '2026-12-04T00:00:00+09:00' }]);
++
++    const sameDay = await call('GET', '/rooms/1/availability?date=2026-12-02', { user: 'bob' });
++    expect(sameDay.status).toBe(200);
++    expect(sameDay.body.busy).toEqual([
++      expect.objectContaining({ title: 'Evening', startAt: '2026-12-02T22:00:00+09:00', endAt: '2026-12-03T00:00:00+09:00' }),
++    ]);
++    expect(sameDay.body.free).toEqual([{ startAt: '2026-12-02T00:00:00+09:00', endAt: '2026-12-02T22:00:00+09:00' }]);
++  });
++
++  it('does not show a reservation starting exactly at midnight on the previous day', async () => {
++    const { call } = setup();
++    const created = await call('POST', '/reservations', {
++      user: 'alice',
++      body: { roomId: 1, title: 'Midnight', startAt: '2026-12-04T00:00:00+09:00', endAt: '2026-12-04T01:00:00+09:00' },
++    });
++    expect(created.status).toBe(201);
++
++    const previousDay = await call('GET', '/rooms/1/availability?date=2026-12-03', { user: 'bob' });
++    expect(previousDay.status).toBe(200);
++    expect(previousDay.body.busy).toEqual([]);
++    expect(previousDay.body.free).toEqual([{ startAt: '2026-12-03T00:00:00+09:00', endAt: '2026-12-04T00:00:00+09:00' }]);
++
++    const sameDay = await call('GET', '/rooms/1/availability?date=2026-12-04', { user: 'bob' });
++    expect(sameDay.status).toBe(200);
++    expect(sameDay.body.busy).toEqual([
++      expect.objectContaining({ title: 'Midnight', startAt: '2026-12-04T00:00:00+09:00', endAt: '2026-12-04T01:00:00+09:00' }),
++    ]);
++    expect(sameDay.body.free).toEqual([{ startAt: '2026-12-04T01:00:00+09:00', endAt: '2026-12-05T00:00:00+09:00' }]);
++  });
++
++  it('orders several reservations and computes the gaps between them', async () => {
++    const { call } = setup();
++    const reservations = [
++      { title: 'Late call', startAt: '2026-12-03T23:00:00+09:00', endAt: '2026-12-04T01:00:00+09:00' },
++      { title: 'Design review', startAt: '2026-12-03T14:00:00+09:00', endAt: '2026-12-03T15:30:00+09:00' },
++      { title: 'Night shift', startAt: '2026-12-02T22:00:00+09:00', endAt: '2026-12-03T02:00:00+09:00' },
++    ];
++    for (const reservation of reservations) {
++      const created = await call('POST', '/reservations', { user: 'alice', body: { roomId: 1, ...reservation } });
++      expect(created.status).toBe(201);
++    }
++
++    const res = await call('GET', '/rooms/1/availability?date=2026-12-03', { user: 'bob' });
++    expect(res.status).toBe(200);
++    expect(res.body.busy).toEqual([
++      expect.objectContaining({ title: 'Night shift', startAt: '2026-12-03T00:00:00+09:00', endAt: '2026-12-03T02:00:00+09:00' }),
++      expect.objectContaining({ title: 'Design review', startAt: '2026-12-03T14:00:00+09:00', endAt: '2026-12-03T15:30:00+09:00' }),
++      expect.objectContaining({ title: 'Late call', startAt: '2026-12-03T23:00:00+09:00', endAt: '2026-12-04T00:00:00+09:00' }),
++    ]);
++    expect(res.body.free).toEqual([
++      { startAt: '2026-12-03T02:00:00+09:00', endAt: '2026-12-03T14:00:00+09:00' },
++      { startAt: '2026-12-03T15:30:00+09:00', endAt: '2026-12-03T23:00:00+09:00' },
++    ]);
++  });
++
+   it('rejects a bad date', async () => {
+     const { call } = setup();
+     const res = await call('GET', '/rooms/2/availability?date=2026-13-01', { user: 'bob' });

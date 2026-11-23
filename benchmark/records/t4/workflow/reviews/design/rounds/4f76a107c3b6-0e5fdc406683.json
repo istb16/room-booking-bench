@@ -1,0 +1,305 @@
+{
+  "generated_at": "2026-11-22T15:04:38Z",
+  "iteration": 1,
+  "lineage": "2a8faab78572|main|",
+  "snapshot": {
+    "sha256": "4f76a107c3b66c3daf83ddb85120098c8138c2eba8bbe52c16ada4bb82e6dcaa",
+    "files": [
+      ".ai/workflows/a23f5edc1be9/plan.md"
+    ],
+    "over_budget": false,
+    "budget_chars": 32513,
+    "round_id": "0e5fdc40668340e19e658b7f4babcff6"
+  },
+  "coverage": {
+    "round": "complete",
+    "change": "complete",
+    "unverified_since": null,
+    "change_chars": 15500,
+    "inline_chars": 400000
+  },
+  "reviewers": [
+    {
+      "id": "claude-general",
+      "provider": "claude",
+      "role": "general",
+      "model": "sonnet",
+      "status": "ok",
+      "error": "",
+      "duration_seconds": 33.8,
+      "findings": 0,
+      "report": ".ai/workflows/a23f5edc1be9/reviews/design/claude-general.md",
+      "invoked": true,
+      "delivery": "inline",
+      "change_chars": 15500,
+      "inline_chars": 400000,
+      "snapshot": "4f76a107c3b6",
+      "over_budget": false,
+      "budget_chars": 32513,
+      "usage": {
+        "input_tokens": 8,
+        "output_tokens": 3700,
+        "total_tokens": null,
+        "cache_read_tokens": 83415,
+        "cache_write_tokens": 28602,
+        "cost_usd": 0.1597655,
+        "billed_tokens": 32310,
+        "prompt_chars": 34642,
+        "tool_uses": 11,
+        "tool_uses_by_name": {
+          "Read": 10,
+          "Grep": 1
+        },
+        "tool_output_chars": 20195,
+        "source": "claude result event",
+        "measured": true
+      }
+    },
+    {
+      "id": "claude-security",
+      "provider": "claude",
+      "role": "security",
+      "model": "sonnet",
+      "status": "ok",
+      "error": "",
+      "duration_seconds": 23.67,
+      "findings": 2,
+      "report": ".ai/workflows/a23f5edc1be9/reviews/design/claude-security.md",
+      "invoked": true,
+      "delivery": "inline",
+      "change_chars": 15500,
+      "inline_chars": 400000,
+      "snapshot": "4f76a107c3b6",
+      "over_budget": false,
+      "budget_chars": 32513,
+      "usage": {
+        "input_tokens": 6,
+        "output_tokens": 2316,
+        "total_tokens": null,
+        "cache_read_tokens": 50058,
+        "cache_write_tokens": 23049,
+        "cost_usd": 0.1203738,
+        "billed_tokens": 25371,
+        "prompt_chars": 34481,
+        "tool_uses": 5,
+        "tool_uses_by_name": {
+          "Read": 5
+        },
+        "tool_output_chars": 12514,
+        "source": "claude result event",
+        "measured": true
+      }
+    },
+    {
+      "id": "claude-test",
+      "provider": "claude",
+      "role": "test",
+      "model": "sonnet",
+      "status": "ok",
+      "error": "",
+      "duration_seconds": 32.91,
+      "findings": 6,
+      "report": ".ai/workflows/a23f5edc1be9/reviews/design/claude-test.md",
+      "invoked": true,
+      "delivery": "inline",
+      "change_chars": 15500,
+      "inline_chars": 400000,
+      "snapshot": "4f76a107c3b6",
+      "over_budget": false,
+      "budget_chars": 32513,
+      "usage": {
+        "input_tokens": 8,
+        "output_tokens": 3407,
+        "total_tokens": null,
+        "cache_read_tokens": 77566,
+        "cache_write_tokens": 23563,
+        "cost_usd": 0.1360946,
+        "billed_tokens": 26978,
+        "prompt_chars": 34480,
+        "tool_uses": 5,
+        "tool_uses_by_name": {
+          "Read": 4,
+          "Grep": 1
+        },
+        "tool_output_chars": 13625,
+        "source": "claude result event",
+        "measured": true
+      }
+    }
+  ],
+  "counts": {
+    "findings_total": 8,
+    "by_severity": {
+      "critical": 0,
+      "high": 1,
+      "medium": 4,
+      "low": 3
+    },
+    "duplicates_merged": 0,
+    "reviewers_total": 3,
+    "reviewers_ok": 3,
+    "reviewers_partial": 0,
+    "reviewers_failed": 0,
+    "snapshot_reviewers_total": 3,
+    "snapshot_reviewers_ok": 3,
+    "snapshot_reviewers_partial": 0,
+    "snapshot_reviewers_failed": 0,
+    "duplicate_candidates": 0
+  },
+  "duplicate_candidates": [],
+  "findings": [
+    {
+      "severity": "high",
+      "file": "plan.md#Test Strategy (`creates nothing when one week conflicts`)",
+      "line": "n/a",
+      "category": "tests",
+      "problem": "Atomicity is not tested. The plan checks conflicts before any insert, so a 409 never rolls back an insert. The Risks section says \"the conflict test followed by a successful create covers this\", but no named test does that follow-up create. The test also only checks the creator's list.",
+      "impact": "A transaction left open after a throw would go unnoticed. So would a stray `reservation_series` row, and so would a partial insert (for example a conflict only in the last week).",
+      "evidence": "Test: \"409 `conflict`, `conflicts` equals the one clashing start…, and the creator's list is empty afterwards.\" Risk: \"conflict test followed by a successful create covers this\".",
+      "recommended_fix": "Add a test where only the last week conflicts. After the 409, assert the `reservations` and `reservation_series` row counts in `db` are unchanged. Then make a valid recurring POST and expect 201.",
+      "reported_by": [
+        "claude-test"
+      ],
+      "duplicate_count": 1,
+      "id": "F1",
+      "triage": "accepted",
+      "triage_note": "409 path never inserts, so the follow-up 201 and row-count checks are the only rollback guard",
+      "key": "plan.md#Test Strategy (`creates nothing when one week conflicts`)|atomicity is not tested the plan checks conflicts before any insert so a 409 never rolls back an insert the risks section says the conflict test followed by a successful create covers this but no name",
+      "triage_set_at": "2026-11-22T15:04:49Z"
+    },
+    {
+      "severity": "medium",
+      "file": "plan.md#Test Strategy (`covers the day…`, `crosses midnight`)",
+      "line": "n/a",
+      "category": "tests",
+      "problem": "The new overlap query (`start_at < to AND end_at > from`) has no boundary tests. Nothing checks a reservation that ends exactly at 00:00 or starts exactly at 24:00. Nothing checks that a reservation beyond the day is excluded.",
+      "impact": "Changing `<`/`>` to `<=`/`>=` would still pass. A reservation ending at midnight would then show as a zero-length busy slot on the next day.",
+      "evidence": "Plan: \"22:00–02:00 is busy on day 1 cut to 24:00 and on day 2 cut from 00:00.\"",
+      "recommended_fix": "Add `a reservation ending at 00:00 is absent from the next day and one starting at 00:00 is absent from the previous day`. Assert `busy` is empty on the neighbouring date.",
+      "reported_by": [
+        "claude-test"
+      ],
+      "duplicate_count": 1,
+      "id": "F2",
+      "triage": "accepted",
+      "triage_note": "valid test gaps against the plan's boundary and ordering rules",
+      "key": "plan.md#Test Strategy (`covers the day…`, `crosses midnight`)|the new overlap query start at to and end at from has no boundary tests nothing checks a reservation that ends exactly at 00 00 or starts exactly at 24 00 nothing checks that a reservation beyond the ",
+      "triage_set_at": "2026-11-22T15:04:49Z"
+    },
+    {
+      "severity": "medium",
+      "file": "plan.md#Test Strategy (`creates weekly occurrences`, `rejects a count…`)",
+      "line": "n/a",
+      "category": "tests",
+      "problem": "Two cases are asserted too loosely or missing. \"Starts 7 days apart\" does not pin exact `startAt`/`endAt` strings, `title` or `roomId`. No test covers D13 ordering, where an invalid `count` comes with an invalid shared field, or the case where `count` is missing and the fields are also invalid.",
+      "impact": "An off-by-one or UTC-vs-JST shift passes if the offsets are consistent. An error-order regression, such as the count check running first, also passes.",
+      "evidence": "Plan: \"starts 7 days apart in date order, each in the POST shape\". D13: \"validated after the shared field checks\".",
+      "recommended_fix": "Assert the exact `+09:00` strings for all `count` occurrences, with a span that crosses a month or year boundary. Add a case with a bad `title` and `count: 1` expecting `invalid_title`, and one with a past start and bad count expecting `in_the_past`.",
+      "reported_by": [
+        "claude-test"
+      ],
+      "duplicate_count": 1,
+      "id": "F3",
+      "triage": "accepted",
+      "triage_note": "valid test gaps against the plan's boundary and ordering rules",
+      "key": "plan.md#Test Strategy (`creates weekly occurrences`, `rejects a count…`)|two cases are asserted too loosely or missing starts 7 days apart does not pin exact startat endat strings title or roomid no test covers d13 ordering where an invalid count comes with an invalid shar",
+      "triage_set_at": "2026-11-22T15:04:49Z"
+    },
+    {
+      "severity": "medium",
+      "file": "plan.md#Test Strategy (`keeps occurrences that have started`, `returns 204 when nothing is left to cancel`)",
+      "line": "n/a",
+      "category": "tests",
+      "problem": "The \"not started\" boundary is not pinned. Delete uses `start_at > now`, so an occurrence starting exactly at now is kept. An in-progress occurrence (started, not ended) is different from an ended one. No test separates these cases. Both need a clock override that no named test uses.",
+      "impact": "Changing `>` to `>=`, or using `end_at`, would still pass. That would delete an in-progress meeting.",
+      "evidence": "Plan: \"with a later clock, delete returns 204, the started occurrence still resolves, and the future ones are gone.\"",
+      "recommended_fix": "Use clocks equal to occurrence 2's start and in the middle of occurrence 1. Assert that occurrence 2 (start == now) and occurrence 1 (in progress) remain, and that occurrence 3 is deleted.",
+      "reported_by": [
+        "claude-test"
+      ],
+      "duplicate_count": 1,
+      "id": "F4",
+      "triage": "accepted",
+      "triage_note": "valid test gaps against the plan's boundary and ordering rules",
+      "key": "plan.md#Test Strategy (`keeps occurrences that have started`, `returns 204 when nothing is left to cancel`)|the not started boundary is not pinned delete uses start at now so an occurrence starting exactly at now is kept an in progress occurrence started not ended is different from an ended one no test sepa",
+      "triage_set_at": "2026-11-22T15:04:49Z"
+    },
+    {
+      "severity": "medium",
+      "file": "plan.md#Test Strategy (`lets one occurrence be changed…`, `requires a user`)",
+      "line": "n/a",
+      "category": "tests",
+      "problem": "The PATCH test never checks that a moved occurrence is still handled by series delete at its new `start_at`. It never checks the `conflicts` entry for an occurrence whose weekday time is shifted. `requires a user` covers only POST, not `DELETE /series/:id`. There is no test that `POST /recurring` and `DELETE /series/...` are not shadowed by `/:id`.",
+      "impact": "A missing auth guard or a route-order slip on the new DELETE route would not be caught.",
+      "evidence": "`requires a user`: 401 (single line, POST only). `src/routes/reservations.ts:33` registers `GET /:id` before the new routes would be added.",
+      "recommended_fix": "Extend `requires a user` to expect 401 on `DELETE /reservations/series/1` without a user. In the PATCH test, move one occurrence to a time after the clock and assert that series delete removes it. Also assert that deleting series 1 does not return `reservation_not_found`.",
+      "reported_by": [
+        "claude-test"
+      ],
+      "duplicate_count": 1,
+      "id": "F5",
+      "triage": "accepted",
+      "triage_note": "valid test gaps against the plan's boundary and ordering rules",
+      "key": "plan.md#Test Strategy (`lets one occurrence be changed…`, `requires a user`)|the patch test never checks that a moved occurrence is still handled by series delete at its new start at it never checks the conflicts entry for an occurrence whose weekday time is shifted requires a",
+      "triage_set_at": "2026-11-22T15:04:49Z"
+    },
+    {
+      "severity": "low",
+      "file": "plan.md#Proposed Change (DELETE /series/:seriesId)",
+      "line": "n/a",
+      "category": "validation",
+      "problem": "The plan says a \"non-integer id\" gives 404 but doesn't say how to check it. The repo's habit is `Number(param)` (`src/routes/reservations.ts:34`), which accepts `\"0x1\"`, `\"1e0\"`, `\" 1\"` and `\"+1\"`. Each of these maps to a real series id.",
+      "impact": "Several different URLs reach the same series. The 403/404 answers also act as an oracle for which sequential series ids exist. The 403 check stops anyone deleting another user's series, so the exposure is small.",
+      "evidence": "Plan: \"A non-integer id or a missing series row gives `404 series_not_found`.\" Test strategy only covers `999` and `abc`.",
+      "recommended_fix": "Require `/^\\d+$/` on the param before the lookup. Add a test for `1e0` or `0x1` returning `series_not_found`.",
+      "reported_by": [
+        "claude-security"
+      ],
+      "duplicate_count": 1,
+      "id": "F6",
+      "triage": "accepted",
+      "triage_note": "Number() accepts 1e0/0x1; strict /^\\d+$/ on the new route is cheap",
+      "key": "plan.md#Proposed Change (DELETE /series/:seriesId)|the plan says a non integer id gives 404 but doesn t say how to check it the repo s habit is number param src routes reservations ts 34 which accepts 0x1 1e0 1 and 1 each of these maps to a real serie",
+      "triage_set_at": "2026-11-22T15:04:50Z"
+    },
+    {
+      "severity": "low",
+      "file": "plan.md#Proposed Change (Errors)",
+      "line": "n/a",
+      "category": "correctness",
+      "problem": "`onError` is specified as `{ code, message, ...err.details }`. The spread comes last, so a `details` key named `code` or `message` would overwrite the real error fields.",
+      "impact": "Today only `conflicts` is passed. A later caller could still change the error code or message by accident, or on purpose with a value built from user input.",
+      "evidence": "Plan: \"`onError` returns `{ error: { code, message, ...err.details } }`.\" Current code: `src/app.ts:18`.",
+      "recommended_fix": "Spread `details` first, as `{ ...err.details, code, message }`. Alternatively, type `details` so it can't carry those keys.",
+      "reported_by": [
+        "claude-security"
+      ],
+      "duplicate_count": 1,
+      "id": "F7",
+      "triage": "accepted",
+      "triage_note": "spread details first so code/message cannot be overwritten",
+      "key": "plan.md#Proposed Change (Errors)|onerror is specified as code message err details the spread comes last so a details key named code or message would overwrite the real error fields",
+      "triage_set_at": "2026-11-22T15:04:50Z"
+    },
+    {
+      "severity": "low",
+      "file": "plan.md#Test Strategy (`adds series_id to an existing database file`)",
+      "line": "n/a",
+      "category": "tests",
+      "problem": "The migration test only checks a null `series_id` on one old row and a recurring insert. It does not assert that the old row's other columns and its `toResponse` output (`seriesId: null` through the API) survive. It does not assert that the FK and index exist. It does not cover a file that already has the column.",
+      "impact": "A migration that rebuilt or corrupted the old rows, or skipped the index, would pass.",
+      "evidence": "Plan: \"the row reads `series_id` null and a recurring insert succeeds.\"",
+      "recommended_fix": "After `openDb(path)`, fetch the old row through `GET /reservations/:id` and assert the full body with `seriesId: null`. Also assert `idx_reservations_series` exists in `sqlite_master`.",
+      "reported_by": [
+        "claude-test"
+      ],
+      "duplicate_count": 1,
+      "id": "F8",
+      "triage": "accepted",
+      "triage_note": "assert old row through API and index presence; FK introspection not required",
+      "key": "plan.md#Test Strategy (`adds series_id to an existing database file`)|the migration test only checks a null series id on one old row and a recurring insert it does not assert that the old row s other columns and its toresponse output seriesid null through the api surviv",
+      "triage_set_at": "2026-11-22T15:04:50Z"
+    }
+  ],
+  "pre_existing": []
+}

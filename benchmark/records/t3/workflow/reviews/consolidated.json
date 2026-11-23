@@ -1,0 +1,247 @@
+{
+  "generated_at": "2026-11-22T14:17:51Z",
+  "iteration": 1,
+  "lineage": "827f4bf81233|main|",
+  "snapshot": {
+    "sha256": "097021d44fe6fe0c8ee38aad015ec3f3af6cf89c03831eb01435d1951da40597",
+    "files": [
+      "src/lib/errors.ts",
+      "src/repositories/reservations.ts",
+      "src/routes/reservations.ts",
+      "src/services/reservations.ts",
+      "tests/reservations.http.test.ts",
+      "tests/reservations.service.test.ts"
+    ],
+    "over_budget": false,
+    "budget_chars": 38772,
+    "scope": "whole",
+    "recheck": false,
+    "round_id": "c53943f422b44214886229cb70c9a3e5"
+  },
+  "coverage": {
+    "round": "complete",
+    "change": "complete",
+    "unverified_since": null,
+    "change_chars": 38772,
+    "inline_chars": 400000
+  },
+  "reviewers": [
+    {
+      "id": "claude-general",
+      "provider": "claude",
+      "role": "general",
+      "model": "opus",
+      "status": "ok",
+      "error": "",
+      "duration_seconds": 34.88,
+      "findings": 1,
+      "report": ".ai/workflows/2db4e1e9f635/reviews/claude-general.md",
+      "invoked": true,
+      "delivery": "inline",
+      "change_chars": 38772,
+      "inline_chars": 400000,
+      "snapshot": "097021d44fe6",
+      "over_budget": false,
+      "budget_chars": 38772,
+      "usage": {
+        "input_tokens": 6,
+        "output_tokens": 3150,
+        "total_tokens": null,
+        "cache_read_tokens": 60644,
+        "cache_write_tokens": 26547,
+        "cost_usd": 0.2875288,
+        "billed_tokens": 29703,
+        "prompt_chars": 44960,
+        "tool_uses": 5,
+        "tool_uses_by_name": {
+          "Read": 4,
+          "Grep": 1
+        },
+        "tool_output_chars": 7518,
+        "source": "claude result event",
+        "measured": true
+      }
+    },
+    {
+      "id": "codex-general",
+      "provider": "codex",
+      "role": "general",
+      "model": "gpt-6.1-sol",
+      "status": "ok",
+      "error": "",
+      "duration_seconds": 21.46,
+      "findings": 0,
+      "report": ".ai/workflows/2db4e1e9f635/reviews/codex-general.md",
+      "invoked": true,
+      "delivery": "inline",
+      "change_chars": 38772,
+      "inline_chars": 400000,
+      "snapshot": "097021d44fe6",
+      "over_budget": false,
+      "budget_chars": 38772,
+      "usage": {
+        "input_tokens": null,
+        "output_tokens": null,
+        "total_tokens": 37755,
+        "cache_read_tokens": null,
+        "cache_write_tokens": null,
+        "cost_usd": null,
+        "billed_tokens": 37755,
+        "prompt_chars": 44959,
+        "tool_uses": null,
+        "tool_uses_by_name": null,
+        "tool_output_chars": null,
+        "source": "codex output",
+        "measured": true
+      }
+    },
+    {
+      "id": "claude-security",
+      "provider": "claude",
+      "role": "security",
+      "model": "sonnet",
+      "status": "ok",
+      "error": "",
+      "duration_seconds": 10.44,
+      "findings": 0,
+      "report": ".ai/workflows/2db4e1e9f635/reviews/claude-security.md",
+      "invoked": true,
+      "delivery": "inline",
+      "change_chars": 38772,
+      "inline_chars": 400000,
+      "snapshot": "097021d44fe6",
+      "over_budget": false,
+      "budget_chars": 38772,
+      "usage": {
+        "input_tokens": 4,
+        "output_tokens": 673,
+        "total_tokens": null,
+        "cache_read_tokens": 30777,
+        "cache_write_tokens": 23557,
+        "cost_usd": 0.1040437,
+        "billed_tokens": 24234,
+        "prompt_chars": 44962,
+        "tool_uses": 2,
+        "tool_uses_by_name": {
+          "Read": 2
+        },
+        "tool_output_chars": 1694,
+        "source": "claude result event",
+        "measured": true
+      }
+    },
+    {
+      "id": "claude-test",
+      "provider": "claude",
+      "role": "test",
+      "model": "sonnet",
+      "status": "ok",
+      "error": "",
+      "duration_seconds": 32.07,
+      "findings": 2,
+      "report": ".ai/workflows/2db4e1e9f635/reviews/claude-test.md",
+      "invoked": true,
+      "delivery": "inline",
+      "change_chars": 38772,
+      "inline_chars": 400000,
+      "snapshot": "097021d44fe6",
+      "over_budget": false,
+      "budget_chars": 38772,
+      "usage": {
+        "input_tokens": 2,
+        "output_tokens": 2826,
+        "total_tokens": null,
+        "cache_read_tokens": 4209,
+        "cache_write_tokens": 22351,
+        "cost_usd": 0.1180889,
+        "billed_tokens": 25179,
+        "prompt_chars": 44936,
+        "tool_uses": 0,
+        "tool_uses_by_name": {},
+        "tool_output_chars": 0,
+        "source": "claude result event",
+        "measured": true
+      }
+    }
+  ],
+  "counts": {
+    "findings_total": 3,
+    "by_severity": {
+      "critical": 0,
+      "high": 0,
+      "medium": 0,
+      "low": 3
+    },
+    "duplicates_merged": 0,
+    "reviewers_total": 4,
+    "reviewers_ok": 4,
+    "reviewers_partial": 0,
+    "reviewers_failed": 0,
+    "snapshot_reviewers_total": 4,
+    "snapshot_reviewers_ok": 4,
+    "snapshot_reviewers_partial": 0,
+    "snapshot_reviewers_failed": 0,
+    "duplicate_candidates": 0
+  },
+  "duplicate_candidates": [],
+  "findings": [
+    {
+      "severity": "low",
+      "file": "tests/reservations.http.test.ts",
+      "line": "228-241",
+      "category": "tests",
+      "problem": "The test called \"rejects every kind of overlap\" only covers three cases: the new booking encloses the existing one, sits inside it, or matches it exactly. It never checks a booking that only partly overlaps, crossing either the start or the end of the existing one. The service-level overlap test checks only the enclosing case.",
+      "impact": "Suppose a later edit to `existsOverlapping` replaces the `start_at < ? AND end_at > ?` check with a \"contains or contained-by\" check. All current tests would still pass, but bookings that partly overlap would be accepted as double-bookings.",
+      "evidence": "`['2026-12-02T09:00:00+09:00', '2026-12-02T12:00:00+09:00'],` / `['2026-12-02T10:15:00+09:00', '2026-12-02T10:45:00+09:00'],` / `['2026-12-02T10:00:00+09:00', '2026-12-02T11:00:00+09:00'],`",
+      "recommended_fix": "Add `['2026-12-02T09:30:00+09:00', '2026-12-02T10:30:00+09:00']` and `['2026-12-02T10:30:00+09:00', '2026-12-02T11:30:00+09:00']` to the case list.",
+      "reported_by": [
+        "claude-general"
+      ],
+      "duplicate_count": 1,
+      "id": "F1",
+      "triage": "accepted",
+      "triage_note": "10:30-11:30 is covered by tests/reservations.test.ts:25, but a booking crossing the existing start (09:30-10:30) is not pinned. Cheap test-only addition.",
+      "key": "tests/reservations.http.test.ts|the test called rejects every kind of overlap only covers three cases the new booking encloses the existing one sits inside it or matches it exactly it never checks a booking that only partly overlaps",
+      "triage_set_at": "2026-11-22T14:18:07Z"
+    },
+    {
+      "severity": "low",
+      "file": "tests/reservations.http.test.ts",
+      "line": "n/a (test \"rejects every kind of overlap\")",
+      "category": "tests",
+      "problem": "The overlap cases are the enclosing, contained and identical ranges. No case starts before the existing reservation and ends inside it, or starts inside it and ends after it.",
+      "impact": "`existsOverlapping` could be changed to check only containment or equality, for example by dropping the `end_at > ?` clause or comparing the wrong bound, and every test would still pass.",
+      "evidence": "The overlap cases are `09:00–12:00`, `10:15–10:45` and `10:00–11:00` against an existing `10:00–11:00`. There is no `09:30–10:30` or `10:30–11:30`.",
+      "recommended_fix": "Add the two partial-overlap ranges `09:30–10:30` and `10:30–11:30` to the 409 list. Also add them to the overlap case in the service tests.",
+      "reported_by": [
+        "claude-test"
+      ],
+      "duplicate_count": 1,
+      "id": "F2",
+      "triage": "duplicate",
+      "triage_note": "Same as F1.",
+      "key": "tests/reservations.http.test.ts|the overlap cases are the enclosing contained and identical ranges no case starts before the existing reservation and ends inside it or starts inside it and ends after it",
+      "triage_set_at": "2026-11-22T14:18:08Z"
+    },
+    {
+      "severity": "low",
+      "file": "tests/reservations.service.test.ts",
+      "line": "n/a (describe 'getReservation')",
+      "category": "tests",
+      "problem": "`getReservation` is tested only for the missing-row 404 at service level. The success path, where it returns the row for an existing id, has no direct test.",
+      "impact": "Only the HTTP characterization test covers the success path, so a service regression there would show up only as an HTTP failure.",
+      "evidence": "The only `getReservation` test is \"getReservation throws 404 when missing\".",
+      "recommended_fix": "Add a test that seeds a row and asserts that `getReservation(db, id)` returns it with the expected fields.",
+      "reported_by": [
+        "claude-test"
+      ],
+      "duplicate_count": 1,
+      "id": "F3",
+      "triage": "accepted",
+      "triage_note": "Success path is covered at HTTP level only; a direct service test is cheap.",
+      "key": "tests/reservations.service.test.ts|getreservation is tested only for the missing row 404 at service level the success path where it returns the row for an existing id has no direct test",
+      "triage_set_at": "2026-11-22T14:18:08Z"
+    }
+  ],
+  "pre_existing": []
+}

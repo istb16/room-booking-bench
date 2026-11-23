@@ -1,0 +1,106 @@
+{
+  "generated_at": "2026-11-22T13:51:10Z",
+  "iteration": 1,
+  "lineage": "9cc18c60c17f|main|",
+  "snapshot": {
+    "sha256": "06692ccd6f911cc4778e0f58e3b53d80b7ba432572a9a60a527f46a08f1e4200",
+    "files": [
+      "src/lib/time.ts",
+      "src/repositories/reservations.ts",
+      "tests/rooms.test.ts"
+    ],
+    "over_budget": false,
+    "budget_chars": 7999,
+    "scope": "whole",
+    "recheck": false,
+    "round_id": "4c6a22a08196478ca2bfe12c059ff092"
+  },
+  "coverage": {
+    "round": "complete",
+    "change": "complete",
+    "unverified_since": null,
+    "change_chars": 7999,
+    "inline_chars": 400000
+  },
+  "reviewers": [
+    {
+      "id": "claude-general",
+      "provider": "claude",
+      "role": "general",
+      "model": "opus",
+      "status": "ok",
+      "error": "",
+      "duration_seconds": 23.86,
+      "findings": 1,
+      "report": ".ai/workflows/1c3463b5aeb1/reviews/claude-general.md",
+      "invoked": true,
+      "delivery": "inline",
+      "change_chars": 7999,
+      "inline_chars": 400000,
+      "snapshot": "06692ccd6f91",
+      "over_budget": false,
+      "budget_chars": 7999,
+      "usage": {
+        "input_tokens": 10,
+        "output_tokens": 1767,
+        "total_tokens": null,
+        "cache_read_tokens": 66768,
+        "cache_write_tokens": 17772,
+        "cost_usd": 0.19090959999999996,
+        "billed_tokens": 19549,
+        "prompt_chars": 10852,
+        "tool_uses": 8,
+        "tool_uses_by_name": {
+          "Read": 5,
+          "Glob": 1,
+          "Grep": 2
+        },
+        "tool_output_chars": 18522,
+        "source": "claude result event",
+        "measured": true
+      }
+    }
+  ],
+  "counts": {
+    "findings_total": 1,
+    "by_severity": {
+      "critical": 0,
+      "high": 0,
+      "medium": 0,
+      "low": 1
+    },
+    "duplicates_merged": 0,
+    "reviewers_total": 1,
+    "reviewers_ok": 1,
+    "reviewers_partial": 0,
+    "reviewers_failed": 0,
+    "snapshot_reviewers_total": 1,
+    "snapshot_reviewers_ok": 1,
+    "snapshot_reviewers_partial": 0,
+    "snapshot_reviewers_failed": 0,
+    "duplicate_candidates": 0
+  },
+  "duplicate_candidates": [],
+  "findings": [
+    {
+      "severity": "low",
+      "file": "tests/rooms.test.ts",
+      "line": "89-108",
+      "category": "tests",
+      "problem": "The tests check the lower boundary of the new overlap predicate (`end_at > from`, a reservation ending exactly at local midnight). They do not check the upper boundary (`start_at < to`, a reservation starting exactly at local midnight of the next day). If `<` became `<=`, or `to` were computed wrong by an exact multiple, no test would fail.",
+      "impact": "Under that regression, a reservation starting at 00:00 JST the next day would show on the previous day as a zero-length busy slot from 24:00 to 24:00. The current tests would not catch it.",
+      "evidence": "`'... start_at < ? AND end_at > ? ...'` with only `endAt: '2026-12-03T00:00:00+09:00'` covered at line 93",
+      "recommended_fix": "Add a case that books `2026-12-04T00:00:00+09:00`–`01:00` and asserts that `date=2026-12-03` returns `busy: []` and one free window from 00:00 to 24:00.",
+      "reported_by": [
+        "claude-general"
+      ],
+      "duplicate_count": 1,
+      "id": "F1",
+      "triage": "accepted",
+      "triage_note": "Verified: no test covers start_at < to (reservation starting exactly at next local midnight); add regression test.",
+      "key": "tests/rooms.test.ts|the tests check the lower boundary of the new overlap predicate end at from a reservation ending exactly at local midnight they do not check the upper boundary start at to a reservation starting exact",
+      "triage_set_at": "2026-11-22T13:51:17Z"
+    }
+  ],
+  "pre_existing": []
+}

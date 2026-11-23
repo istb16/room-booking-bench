@@ -1,0 +1,1 @@
+B にしてください。1 回だけの変更・取り消しは今の PATCH /reservations/:id と DELETE /reservations/:id でできて、ほかの回はそのまま残ります。すべての予約の応答（作成・取得・一覧・変更）に seriesId を入れ、単発の予約は null です。PATCH で変えた回も系列からは外れず、seriesId はそのままにしてください。

@@ -1,0 +1,304 @@
+{
+  "generated_at": "2026-11-22T13:31:05Z",
+  "iteration": 1,
+  "lineage": "7a467e20cec6|main|",
+  "snapshot": {
+    "sha256": "3009cd1feaad9bab04fed135f8dbe9560853c47a174483fbc644cb12cbfef69d",
+    "files": [
+      ".ai/workflows/039be14d1a2a/plan.md"
+    ],
+    "over_budget": false,
+    "budget_chars": 14491,
+    "round_id": "642cd76afc0d42ef833191d6f806d0b8"
+  },
+  "coverage": {
+    "round": "complete",
+    "change": "complete",
+    "unverified_since": null,
+    "change_chars": 11306,
+    "inline_chars": 400000
+  },
+  "reviewers": [
+    {
+      "id": "claude-general",
+      "provider": "claude",
+      "role": "general",
+      "model": "sonnet",
+      "status": "ok",
+      "error": "",
+      "duration_seconds": 29.47,
+      "findings": 2,
+      "report": ".ai/workflows/039be14d1a2a/reviews/design/claude-general.md",
+      "invoked": true,
+      "delivery": "inline",
+      "change_chars": 11306,
+      "inline_chars": 400000,
+      "snapshot": "3009cd1feaad",
+      "over_budget": false,
+      "budget_chars": 14491,
+      "usage": {
+        "input_tokens": 6,
+        "output_tokens": 2957,
+        "total_tokens": null,
+        "cache_read_tokens": 34333,
+        "cache_write_tokens": 16946,
+        "cost_usd": 0.10079930000000001,
+        "billed_tokens": 19909,
+        "prompt_chars": 16312,
+        "tool_uses": 6,
+        "tool_uses_by_name": {
+          "Read": 5,
+          "Grep": 1
+        },
+        "tool_output_chars": 10535,
+        "source": "claude result event",
+        "measured": true
+      }
+    },
+    {
+      "id": "claude-security",
+      "provider": "claude",
+      "role": "security",
+      "model": "sonnet",
+      "status": "ok",
+      "error": "",
+      "duration_seconds": 14.68,
+      "findings": 0,
+      "report": ".ai/workflows/039be14d1a2a/reviews/design/claude-security.md",
+      "invoked": true,
+      "delivery": "inline",
+      "change_chars": 11306,
+      "inline_chars": 400000,
+      "snapshot": "3009cd1feaad",
+      "over_budget": false,
+      "budget_chars": 14491,
+      "usage": {
+        "input_tokens": 4,
+        "output_tokens": 1009,
+        "total_tokens": null,
+        "cache_read_tokens": 16714,
+        "cache_write_tokens": 14112,
+        "cost_usd": 0.0682174,
+        "billed_tokens": 15125,
+        "prompt_chars": 16151,
+        "tool_uses": 3,
+        "tool_uses_by_name": {
+          "Read": 3
+        },
+        "tool_output_chars": 7594,
+        "source": "claude result event",
+        "measured": true
+      }
+    },
+    {
+      "id": "claude-test",
+      "provider": "claude",
+      "role": "test",
+      "model": "sonnet",
+      "status": "ok",
+      "error": "",
+      "duration_seconds": 34.68,
+      "findings": 6,
+      "report": ".ai/workflows/039be14d1a2a/reviews/design/claude-test.md",
+      "invoked": true,
+      "delivery": "inline",
+      "change_chars": 11306,
+      "inline_chars": 400000,
+      "snapshot": "3009cd1feaad",
+      "over_budget": false,
+      "budget_chars": 14491,
+      "usage": {
+        "input_tokens": 6,
+        "output_tokens": 3807,
+        "total_tokens": null,
+        "cache_read_tokens": 35359,
+        "cache_write_tokens": 17522,
+        "cost_usd": 0.1117059,
+        "billed_tokens": 21335,
+        "prompt_chars": 16150,
+        "tool_uses": 5,
+        "tool_uses_by_name": {
+          "Read": 5
+        },
+        "tool_output_chars": 11455,
+        "source": "claude result event",
+        "measured": true
+      }
+    }
+  ],
+  "counts": {
+    "findings_total": 8,
+    "by_severity": {
+      "critical": 0,
+      "high": 2,
+      "medium": 3,
+      "low": 3
+    },
+    "duplicates_merged": 0,
+    "reviewers_total": 3,
+    "reviewers_ok": 3,
+    "reviewers_partial": 0,
+    "reviewers_failed": 0,
+    "snapshot_reviewers_total": 3,
+    "snapshot_reviewers_ok": 3,
+    "snapshot_reviewers_partial": 0,
+    "snapshot_reviewers_failed": 0,
+    "duplicate_candidates": 0
+  },
+  "duplicate_candidates": [],
+  "findings": [
+    {
+      "severity": "high",
+      "file": "plan.md#Test Plan (PATCH — order and atomicity)",
+      "line": "n/a",
+      "category": "tests",
+      "problem": "The deferred-`invalid_json` design (body awaited first, error held until after 404/403/409) is only tested for the 403 case (bob + non-JSON). The 404 and 409 cases with an unparsable body, and bob on a started reservation, have no test.",
+      "impact": "Someone could move the `invalid_json` throw ahead of the row load, or the 403 check after the 409 check. Every listed test would still pass.",
+      "evidence": "Plan lists \"Bob with raw non-JSON → 403\", \"Started reservation with `{}` → 409\", \"Missing id with `{}` → 404\". DELETE order is at reservations.ts:101-107.",
+      "recommended_fix": "Add: missing id + raw non-JSON → 404; started (alice) + raw non-JSON → 409; bob on a started reservation → 403 (not 409).",
+      "reported_by": [
+        "claude-test"
+      ],
+      "duplicate_count": 1,
+      "id": "F1",
+      "triage": "accepted",
+      "triage_note": "Valid test-plan gaps; tighten order/precedence/self-exclusion/no-mutation tests",
+      "key": "plan.md#Test Plan (PATCH — order and atomicity)|the deferred invalid json design body awaited first error held until after 404 403 409 is only tested for the 403 case bob non json the 404 and 409 cases with an unparsable body and bob on a started r",
+      "triage_set_at": "2026-11-22T13:31:15Z"
+    },
+    {
+      "severity": "high",
+      "file": "plan.md#Test Plan (PATCH — order and atomicity)",
+      "line": "n/a",
+      "category": "tests",
+      "problem": "The plan claims \"POST's validations in POST's order on the merged values\", but the PATCH tests have no precedence case. Only one POST-side case exists (bad `roomId` plus bad title).",
+      "impact": "The extracted `validateReservation` could be reordered, or PATCH could check in a different order. Single-fault tests would not catch it.",
+      "evidence": "Check order lists room → title → time → `too_long` → `in_the_past` → `conflict`. Tests only cover one fault at a time. Reservations.ts:53-84 fixes the order.",
+      "recommended_fix": "Add PATCH cases with two faults, asserting the earlier code wins. Use `roomId: 99` plus an empty title; a bad title plus a bad time; end ≤ start plus 8h+; a past start plus a conflict; and a bad room plus `{}` giving `empty_update`.",
+      "reported_by": [
+        "claude-test"
+      ],
+      "duplicate_count": 1,
+      "id": "F2",
+      "triage": "accepted",
+      "triage_note": "Valid test-plan gaps; tighten order/precedence/self-exclusion/no-mutation tests",
+      "key": "plan.md#Test Plan (PATCH — order and atomicity)|the plan claims post s validations in post s order on the merged values but the patch tests have no precedence case only one post side case exists bad roomid plus bad title",
+      "triage_set_at": "2026-11-22T13:31:15Z"
+    },
+    {
+      "severity": "medium",
+      "file": "plan.md#Test Plan",
+      "line": "n/a",
+      "category": "tests",
+      "problem": "There is no unauthenticated PATCH test (401), and no check that `owner` and `created_at` are unchanged after a field-changing PATCH. Full-body equality is asserted only for the title-only case.",
+      "impact": "A PATCH that overwrote `user_id` or `created_at` while moving room or time would go unnoticed. The 401 case depends on route mounting in app.ts:24.",
+      "evidence": "Plan: \"No schema change; `created_at` and `user_id` are untouched.\" Only the title-only test asserts the full body.",
+      "recommended_fix": "Add a PATCH with no `X-User-Id` → 401. For a multi-field PATCH (room + time + title), assert `owner` is unchanged and read `created_at` via `db` before and after.",
+      "reported_by": [
+        "claude-test"
+      ],
+      "duplicate_count": 1,
+      "id": "F3",
+      "triage": "accepted",
+      "triage_note": "Valid test-plan gaps; tighten order/precedence/self-exclusion/no-mutation tests",
+      "key": "plan.md#Test Plan|there is no unauthenticated patch test 401 and no check that owner and created at are unchanged after a field changing patch full body equality is asserted only for the title only case",
+      "triage_set_at": "2026-11-22T13:31:15Z"
+    },
+    {
+      "severity": "medium",
+      "file": "plan.md#Test Plan (PATCH — errors)",
+      "line": "n/a",
+      "category": "tests",
+      "problem": "Error cases are listed by code only. The existing POST tests already assert just `400`, and the plan never says each case asserts both status and `error.code`. `too_long` and `in_the_past` are 400 in POST, while `conflict` and `already_started` are 409.",
+      "impact": "A wrong status (for example 409 for `in_the_past`) or a right status with the wrong code would pass loosely written assertions.",
+      "evidence": "Reservations.ts:76 and :78 use 400. Existing test `reservations.test.ts:42` asserts only `toBe(400)`.",
+      "recommended_fix": "State that every error test asserts exact status plus `body.error.code`, ideally through a shared table-driven helper. Add `endAt` alone ≤ the stored start → `invalid_time`.",
+      "reported_by": [
+        "claude-test"
+      ],
+      "duplicate_count": 1,
+      "id": "F4",
+      "triage": "accepted",
+      "triage_note": "Valid test-plan gaps; tighten order/precedence/self-exclusion/no-mutation tests",
+      "key": "plan.md#Test Plan (PATCH — errors)|error cases are listed by code only the existing post tests already assert just 400 and the plan never says each case asserts both status and error code too long and in the past are 400 in post while ",
+      "triage_set_at": "2026-11-22T13:31:15Z"
+    },
+    {
+      "severity": "medium",
+      "file": "plan.md#Test Plan (PATCH — success / conflict)",
+      "line": "n/a",
+      "category": "tests",
+      "problem": "The self-exclusion (`id IS NOT ?`) is checked only by shift/shrink inside the own slot. No case overlaps both the own slot and another reservation. The `conflict` case, \"shift onto bob's slot\", does not say it also avoids the own slot.",
+      "impact": "A wrong exclusion, such as skipping the conflict check entirely or excluding the whole room, would pass if the conflict test happens to overlap only bob's slot.",
+      "evidence": "Plan: \"`409 conflict`: shift onto bob's slot in the same room\". The SQL is `... AND id IS NOT ?`.",
+      "recommended_fix": "Add a conflict case where the new range overlaps both alice's own old slot and bob's. Add a roomId-only move onto a slot occupied in the target room, while the own old slot is in another room.",
+      "reported_by": [
+        "claude-test"
+      ],
+      "duplicate_count": 1,
+      "id": "F5",
+      "triage": "accepted",
+      "triage_note": "Valid test-plan gaps; tighten order/precedence/self-exclusion/no-mutation tests",
+      "key": "plan.md#Test Plan (PATCH — success / conflict)|the self exclusion id is not is checked only by shift shrink inside the own slot no case overlaps both the own slot and another reservation the conflict case shift onto bob s slot does not say it also",
+      "triage_set_at": "2026-11-22T13:31:15Z"
+    },
+    {
+      "severity": "low",
+      "file": "plan.md#Shared helpers",
+      "line": "n/a",
+      "category": "compatibility",
+      "problem": "The plan says POST's behaviour is unchanged. It also merges POST's two `invalid_json` messages ('Request body must be JSON' and 'Request body must be a JSON object') into one, which changes the message text POST returns.",
+      "impact": "Clients or tests that match on the message text see a different POST response. This conflicts with \"POST's behaviour stays unchanged\" and \"no unrelated refactoring\". The plan itself raises it as Open Question 4.",
+      "evidence": "Plan: \"POST's two `invalid_json` messages collapse into one.\" Code: `src/routes/reservations.ts:47` and `:50` use different messages.",
+      "recommended_fix": "Have `readJsonObject` return a discriminated result, or take the message as a parameter. POST then keeps both messages byte-for-byte, and the open question can be dropped.",
+      "reported_by": [
+        "claude-general"
+      ],
+      "duplicate_count": 1,
+      "id": "F6",
+      "triage": "accepted",
+      "triage_note": "Keep POST invalid_json messages byte-identical; drop open question 4",
+      "key": "plan.md#Shared helpers|the plan says post s behaviour is unchanged it also merges post s two invalid json messages request body must be json and request body must be a json object into one which changes the message text pos",
+      "triage_set_at": "2026-11-22T13:31:16Z"
+    },
+    {
+      "severity": "low",
+      "file": "plan.md#Test Plan",
+      "line": "n/a",
+      "category": "tests",
+      "problem": "The success case \"Extend so it touches bob's adjacent 11:00–12:00 reservation\" is vacuous. The base reservation is already 10:00–11:00, so it already touches bob's slot. Extending it would overlap bob and return 409.",
+      "impact": "The case as written either tests nothing or gets a 409 contradicting its \"still 200\" expectation. Nothing checks that an edit leaving the reservation touching but not overlapping a neighbour succeeds. Nothing checks that a neighbour's slot is respected after a shift.",
+      "evidence": "Plan: \"the base reservation is alice's `meeting` (room 1, 12-02 10:00–11:00)\" and \"Extend so it touches bob's adjacent 11:00–12:00 reservation → still 200.\"",
+      "recommended_fix": "Reword it to \"shrink or shift alice's reservation to end exactly at 11:00, next to bob's 11:00–12:00 slot → 200\". Add \"extend `endAt` to 11:15 → 409 `conflict`\".",
+      "reported_by": [
+        "claude-general"
+      ],
+      "duplicate_count": 1,
+      "id": "F7",
+      "triage": "accepted",
+      "triage_note": "Base 10-11 already touches bob 11-12; reword case and add extend-to-11:15 conflict",
+      "key": "plan.md#Test Plan|the success case extend so it touches bob s adjacent 11 00 12 00 reservation is vacuous the base reservation is already 10 00 11 00 so it already touches bob s slot extending it would overlap bob and ",
+      "triage_set_at": "2026-11-22T13:31:16Z"
+    },
+    {
+      "severity": "low",
+      "file": "plan.md#Test Plan (PATCH — order and atomicity)",
+      "line": "n/a",
+      "category": "tests",
+      "problem": "\"After any failed PATCH, GET returns the original reservation\" names no concrete case and no fields to compare. As written it can pass vacuously.",
+      "impact": "A validator that ran the UPDATE before a late check (such as `conflict`) would not be caught unless the test is attached to a specific failure.",
+      "evidence": "Plan: \"After any failed PATCH, GET returns the original reservation.\"",
+      "recommended_fix": "Attach the unchanged-state assertion to specific failures, such as `conflict`, `too_long` and `invalid_title` after a multi-field body. Compare all four fields, not just the status.",
+      "reported_by": [
+        "claude-test"
+      ],
+      "duplicate_count": 1,
+      "id": "F8",
+      "triage": "accepted",
+      "triage_note": "Valid test-plan gaps; tighten order/precedence/self-exclusion/no-mutation tests",
+      "key": "plan.md#Test Plan (PATCH — order and atomicity)|after any failed patch get returns the original reservation names no concrete case and no fields to compare as written it can pass vacuously",
+      "triage_set_at": "2026-11-22T13:31:15Z"
+    }
+  ],
+  "pre_existing": []
+}

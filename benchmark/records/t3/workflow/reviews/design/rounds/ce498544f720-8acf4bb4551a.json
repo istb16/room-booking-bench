@@ -1,0 +1,603 @@
+{
+  "generated_at": "2026-11-22T13:58:27Z",
+  "iteration": 1,
+  "lineage": "827f4bf81233|main|",
+  "snapshot": {
+    "sha256": "ce498544f72099112c7b1db0880c2949d0d952d0a0a5536393c289ffd89e6897",
+    "files": [
+      ".ai/workflows/2db4e1e9f635/plan.md"
+    ],
+    "over_budget": false,
+    "budget_chars": 21313,
+    "round_id": "8acf4bb4551a49f7a8cc6e8b54ca6787"
+  },
+  "coverage": {
+    "round": "complete",
+    "change": "complete",
+    "unverified_since": null,
+    "change_chars": 14937,
+    "inline_chars": 400000
+  },
+  "reviewers": [
+    {
+      "id": "claude-general",
+      "provider": "claude",
+      "role": "general",
+      "model": "opus",
+      "status": "ok",
+      "error": "",
+      "duration_seconds": 58.96,
+      "findings": 4,
+      "report": ".ai/workflows/2db4e1e9f635/reviews/design/claude-general.md",
+      "invoked": true,
+      "delivery": "inline",
+      "change_chars": 14937,
+      "inline_chars": 400000,
+      "snapshot": "ce498544f720",
+      "over_budget": false,
+      "budget_chars": 21313,
+      "usage": {
+        "input_tokens": 8,
+        "output_tokens": 5697,
+        "total_tokens": null,
+        "cache_read_tokens": 67231,
+        "cache_write_tokens": 22772,
+        "cost_usd": 0.3095942,
+        "billed_tokens": 28477,
+        "prompt_chars": 23134,
+        "tool_uses": 13,
+        "tool_uses_by_name": {
+          "Read": 12,
+          "Grep": 1
+        },
+        "tool_output_chars": 20849,
+        "source": "claude result event",
+        "measured": true
+      },
+      "model_slot": "high-risk"
+    },
+    {
+      "id": "claude-security",
+      "provider": "claude",
+      "role": "security",
+      "model": "sonnet",
+      "status": "ok",
+      "error": "",
+      "duration_seconds": 13.45,
+      "findings": 0,
+      "report": ".ai/workflows/2db4e1e9f635/reviews/design/claude-security.md",
+      "invoked": true,
+      "delivery": "inline",
+      "change_chars": 14937,
+      "inline_chars": 400000,
+      "snapshot": "ce498544f720",
+      "over_budget": false,
+      "budget_chars": 21313,
+      "usage": {
+        "input_tokens": 4,
+        "output_tokens": 1039,
+        "total_tokens": null,
+        "cache_read_tokens": 20223,
+        "cache_write_tokens": 15540,
+        "cost_usd": 0.07458029999999999,
+        "billed_tokens": 16583,
+        "prompt_chars": 22973,
+        "tool_uses": 4,
+        "tool_uses_by_name": {
+          "Read": 4
+        },
+        "tool_output_chars": 7413,
+        "source": "claude result event",
+        "measured": true
+      }
+    },
+    {
+      "id": "claude-test",
+      "provider": "claude",
+      "role": "test",
+      "model": "sonnet",
+      "status": "ok",
+      "error": "",
+      "duration_seconds": 36.48,
+      "findings": 6,
+      "report": ".ai/workflows/2db4e1e9f635/reviews/design/claude-test.md",
+      "invoked": true,
+      "delivery": "inline",
+      "change_chars": 14937,
+      "inline_chars": 400000,
+      "snapshot": "ce498544f720",
+      "over_budget": false,
+      "budget_chars": 21313,
+      "usage": {
+        "input_tokens": 4,
+        "output_tokens": 4017,
+        "total_tokens": null,
+        "cache_read_tokens": 20233,
+        "cache_write_tokens": 16288,
+        "cost_usd": 0.10735330000000001,
+        "billed_tokens": 20309,
+        "prompt_chars": 22972,
+        "tool_uses": 4,
+        "tool_uses_by_name": {
+          "Read": 4
+        },
+        "tool_output_chars": 9140,
+        "source": "claude result event",
+        "measured": true
+      }
+    }
+  ],
+  "counts": {
+    "findings_total": 10,
+    "by_severity": {
+      "critical": 0,
+      "high": 2,
+      "medium": 5,
+      "low": 3
+    },
+    "duplicates_merged": 0,
+    "reviewers_total": 3,
+    "reviewers_ok": 3,
+    "reviewers_partial": 0,
+    "reviewers_failed": 0,
+    "snapshot_reviewers_total": 3,
+    "snapshot_reviewers_ok": 3,
+    "snapshot_reviewers_partial": 0,
+    "snapshot_reviewers_failed": 0,
+    "duplicate_candidates": 18
+  },
+  "duplicate_candidates": [
+    {
+      "ids": [
+        "F2",
+        "F3"
+      ],
+      "file": "plan.md#Test Strategy",
+      "shared_code": [
+        "in_the_past",
+        "too_long",
+        "reservations.ts"
+      ],
+      "specificity": 2
+    },
+    {
+      "ids": [
+        "F6",
+        "F9"
+      ],
+      "file": "plan.md#Test Strategy",
+      "shared_code": [
+        "\"x\"",
+        "null",
+        "reservations.ts"
+      ],
+      "specificity": 2
+    },
+    {
+      "ids": [
+        "F7",
+        "F8"
+      ],
+      "file": "plan.md#Test Strategy",
+      "shared_code": [
+        "hono",
+        "import()",
+        "src/services/reservations.ts",
+        "reservations.ts"
+      ],
+      "specificity": 2
+    },
+    {
+      "ids": [
+        "F1",
+        "F3"
+      ],
+      "file": "plan.md#Test Strategy",
+      "shared_code": [
+        "reservations.ts"
+      ],
+      "specificity": 10
+    },
+    {
+      "ids": [
+        "F1",
+        "F8"
+      ],
+      "file": "plan.md#Test Strategy",
+      "shared_code": [
+        "reservations.ts"
+      ],
+      "specificity": 10
+    },
+    {
+      "ids": [
+        "F1",
+        "F9"
+      ],
+      "file": "plan.md#Test Strategy",
+      "shared_code": [
+        "reservations.ts"
+      ],
+      "specificity": 10
+    },
+    {
+      "ids": [
+        "F2",
+        "F8"
+      ],
+      "file": "plan.md#Test Strategy",
+      "shared_code": [
+        "reservations.ts"
+      ],
+      "specificity": 10
+    },
+    {
+      "ids": [
+        "F2",
+        "F9"
+      ],
+      "file": "plan.md#Test Strategy",
+      "shared_code": [
+        "reservations.ts"
+      ],
+      "specificity": 10
+    },
+    {
+      "ids": [
+        "F3",
+        "F4"
+      ],
+      "file": "plan.md#Test Strategy",
+      "shared_code": [
+        "reservations.ts"
+      ],
+      "specificity": 10
+    },
+    {
+      "ids": [
+        "F3",
+        "F5"
+      ],
+      "file": "plan.md#Test Strategy",
+      "shared_code": [
+        "reservations.ts"
+      ],
+      "specificity": 10
+    },
+    {
+      "ids": [
+        "F3",
+        "F6"
+      ],
+      "file": "plan.md#Test Strategy",
+      "shared_code": [
+        "reservations.ts"
+      ],
+      "specificity": 10
+    },
+    {
+      "ids": [
+        "F3",
+        "F7"
+      ],
+      "file": "plan.md#Test Strategy",
+      "shared_code": [
+        "reservations.ts"
+      ],
+      "specificity": 10
+    },
+    {
+      "ids": [
+        "F4",
+        "F8"
+      ],
+      "file": "plan.md#Test Strategy",
+      "shared_code": [
+        "reservations.ts"
+      ],
+      "specificity": 10
+    },
+    {
+      "ids": [
+        "F4",
+        "F9"
+      ],
+      "file": "plan.md#Test Strategy",
+      "shared_code": [
+        "reservations.ts"
+      ],
+      "specificity": 10
+    },
+    {
+      "ids": [
+        "F5",
+        "F8"
+      ],
+      "file": "plan.md#Test Strategy",
+      "shared_code": [
+        "reservations.ts"
+      ],
+      "specificity": 10
+    },
+    {
+      "ids": [
+        "F5",
+        "F9"
+      ],
+      "file": "plan.md#Test Strategy",
+      "shared_code": [
+        "reservations.ts"
+      ],
+      "specificity": 10
+    },
+    {
+      "ids": [
+        "F6",
+        "F8"
+      ],
+      "file": "plan.md#Test Strategy",
+      "shared_code": [
+        "reservations.ts"
+      ],
+      "specificity": 10
+    },
+    {
+      "ids": [
+        "F7",
+        "F9"
+      ],
+      "file": "plan.md#Test Strategy",
+      "shared_code": [
+        "reservations.ts"
+      ],
+      "specificity": 10
+    }
+  ],
+  "findings": [
+    {
+      "severity": "high",
+      "file": "plan.md#Test Strategy",
+      "line": "n/a",
+      "category": "tests",
+      "problem": "The DELETE rules have no HTTP-level test beyond the existing 204 and 403 status checks. `already_started`, the 403 message, and the 403-before-409 order are never asserted through the route. No HTTP test sets up a started reservation, which can only be inserted with `db`, since POST rejects past starts.",
+      "impact": "The route rewrite could swap the 403 and 409 checks, or change the `start_at <= now` comparison to `<`, and only the service tests would notice. Nothing would check the route's own wiring.",
+      "evidence": "`src/routes/reservations.ts:102-107`. The plan names `cancelReservation` tests only at the service level, and `tests/reservations.test.ts:60-65` checks only `.status` 403.",
+      "recommended_fix": "Add HTTP tests that seed a started row via `db`. They should cover another user's started reservation → 403 `forbidden` with its message. They should also cover the owner with `start_at == NOW` → 409 `already_started` with its message, and `start_at` one minute after NOW → 204.",
+      "reported_by": [
+        "claude-test"
+      ],
+      "duplicate_count": 1,
+      "id": "F1",
+      "triage": "accepted",
+      "triage_note": "Route-level DELETE order/messages are untested; existing test only checks 403 status. Seed started rows via db.",
+      "key": "plan.md#Test Strategy|the delete rules have no http level test beyond the existing 204 and 403 status checks already started the 403 message and the 403 before 409 order are never asserted through the route no http test se",
+      "possible_duplicates": [
+        "F3",
+        "F8",
+        "F9"
+      ],
+      "triage_set_at": "2026-11-22T13:58:47Z"
+    },
+    {
+      "severity": "high",
+      "file": "plan.md#Test Strategy",
+      "line": "n/a",
+      "category": "tests",
+      "problem": "The boundary cases that the `<=` and `>` comparisons depend on are not named. These are start == now, an exactly 8h duration, a 100-character title against a 101-character one, and a whitespace-only title. The `in_the_past` and `too_long` table rows do not say which side of the boundary they sit on.",
+      "impact": "Changing `<=` to `<`, or `>` to `>=`, passes every listed test. `NOW` is fixed in `tests/helpers.ts`, so a start strictly in the past would still pass.",
+      "evidence": "`src/routes/reservations.ts:62,75,78`. The plan says only \"a table of `invalid_title`, … `too_long` and `in_the_past`\".",
+      "recommended_fix": "Name each case with exact inputs. `startAt == NOW` → 400 `in_the_past`. Duration 8h → 201, and 8h15m → `too_long`. A title of 100 characters → 201 and 101 → `invalid_title`. A whitespace-only title and a non-string title (number) → `invalid_title`.",
+      "reported_by": [
+        "claude-test"
+      ],
+      "duplicate_count": 1,
+      "id": "F2",
+      "triage": "accepted",
+      "triage_note": "Boundary comparisons (<=, >) at reservations.ts:62,75,78 are not pinned; include F3's end_at == now list case.",
+      "key": "plan.md#Test Strategy|the boundary cases that the and comparisons depend on are not named these are start now an exactly 8h duration a 100 character title against a 101 character one and a whitespace only title the in the ",
+      "possible_duplicates": [
+        "F3",
+        "F8",
+        "F9"
+      ],
+      "triage_set_at": "2026-11-22T13:58:47Z"
+    },
+    {
+      "severity": "medium",
+      "file": "plan.md#Test Strategy",
+      "line": "n/a",
+      "category": "tests",
+      "problem": "Neither test file checks the exact edges of the rules being moved. Missing cases: a title of exactly 100 characters (allowed) and 101 (rejected), a padded or whitespace-only title (trimmed before counting), exactly 8 hours (allowed), 8h15m (`too_long`), `startAt == now` (`in_the_past`), and a row with `end_at == now` left out of the list.",
+      "impact": "If the move changes a comparison (`>` to `>=`, `<=` to `<`) or trims after counting, the behaviour changes but every planned test still passes. That defeats the \"no behaviour change\" goal for exactly the code being moved.",
+      "evidence": "`src/routes/reservations.ts:62` `title.length > MAX_TITLE_LENGTH`; `:75` `> MAX_DURATION_MS`; `:78` `startAt <= now()`; `:28` `end_at > ?`. The plan only covers \"a table of… each rule\" and \"a started-but-not-ended row is included\".",
+      "recommended_fix": "Add boundary rows to the HTTP rule table and the service rule table: 100/101 chars, a padded 100-char title, whitespace-only, 8h/8h15m, start == NOW. Add an `end_at == NOW` row to the `listUpcoming` test.",
+      "reported_by": [
+        "claude-general"
+      ],
+      "duplicate_count": 1,
+      "id": "F3",
+      "triage": "duplicate",
+      "triage_note": "Same as F2 (boundary cases); its end_at == now list case is folded into F2.",
+      "key": "plan.md#Test Strategy|neither test file checks the exact edges of the rules being moved missing cases a title of exactly 100 characters allowed and 101 rejected a padded or whitespace only title trimmed before counting exa",
+      "possible_duplicates": [
+        "F2",
+        "F1",
+        "F4",
+        "F5",
+        "F6",
+        "F7"
+      ],
+      "triage_set_at": "2026-11-22T13:58:48Z"
+    },
+    {
+      "severity": "medium",
+      "file": "plan.md#Test Strategy",
+      "line": "n/a",
+      "category": "tests",
+      "problem": "The overlap tests are too narrow. Only \"starts when another ends\" is covered, not \"ends when another starts\". There is no containment case, no identical-slot case, and no same-slot-in-a-different-room case.",
+      "impact": "A regression in either SQL comparison (`start_at < ?` or `end_at > ?`), or a dropped `room_id` filter, would go unnoticed. The one existing 409 test uses only a partial overlap on room 1.",
+      "evidence": "`src/routes/reservations.ts:82`. The plan lists \"allows a reservation that starts when another ends: 201\" and \"rejects an overlap but allows touching ends\".",
+      "recommended_fix": "Add these cases at the HTTP or service level. Touching ends on both sides → 201. A new slot containing, or contained in, an existing one → 409. The same slot in room 2 → 201.",
+      "reported_by": [
+        "claude-test"
+      ],
+      "duplicate_count": 1,
+      "id": "F4",
+      "triage": "accepted",
+      "triage_note": "Overlap SQL has two comparisons and a room filter; only one edge tested. Cheap to add.",
+      "key": "plan.md#Test Strategy|the overlap tests are too narrow only starts when another ends is covered not ends when another starts there is no containment case no identical slot case and no same slot in a different room case",
+      "possible_duplicates": [
+        "F3",
+        "F8",
+        "F9"
+      ],
+      "triage_set_at": "2026-11-22T13:58:48Z"
+    },
+    {
+      "severity": "medium",
+      "file": "plan.md#Test Strategy",
+      "line": "n/a",
+      "category": "tests",
+      "problem": "The NaN test is defined as whatever the old code returns, and the plan gives no concrete inputs. Other id forms also reach SQL through `Number()`: `1e0` and `01` resolve to row 1, and `1.5`, an empty string and a negative number match nothing.",
+      "impact": "The expectation could be written loosely, for example `status >= 400`, and still pass. The route-versus-service split of where `Number()` is applied is then unverified.",
+      "evidence": "The plan says \"`handles a non-numeric id as before`: pins the current GET and DELETE result for `/reservations/abc`\". `src/routes/reservations.ts:34,98` call `Number(c.req.param('id'))`.",
+      "recommended_fix": "Run the old code first and hard-code the exact status and error body. Cover `abc`, `1.5`, `1e0` and `-1` for both GET and DELETE. The expected value must be a literal, not a range.",
+      "reported_by": [
+        "claude-test"
+      ],
+      "duplicate_count": 1,
+      "id": "F5",
+      "triage": "accepted",
+      "triage_note": "Non-numeric id expectation must be a literal recorded from the old code; a few id forms are cheap.",
+      "key": "plan.md#Test Strategy|the nan test is defined as whatever the old code returns and the plan gives no concrete inputs other id forms also reach sql through number 1e0 and 01 resolve to row 1 and 1 5 an empty string and a ne",
+      "possible_duplicates": [
+        "F3",
+        "F8",
+        "F9"
+      ],
+      "triage_set_at": "2026-11-22T13:58:49Z"
+    },
+    {
+      "severity": "medium",
+      "file": "plan.md#Test Strategy",
+      "line": "n/a",
+      "category": "tests",
+      "problem": "Input-shape coverage is thin. The non-object test uses only `[]` and `null`, and the plan names no JSON string or number body. The room tests do not cover `roomId` as a string such as `\"1\"`, `1.5`, or a missing `roomId`. There is no valid-room case with a bad title and bad times together, to prove the title check comes before the time check.",
+      "impact": "Replacing `typeof roomId !== 'number'` with a coercion, or swapping the title and time checks, would pass. Both order tests start from an unknown room, which exits before either check runs.",
+      "evidence": "`src/routes/reservations.ts:49,54,61-66`. The plan names `checks the room before the title and times` and `rejects a non-integer roomId` with no concrete inputs.",
+      "recommended_fix": "List the inputs: bodies `\"x\"` and `5`; `roomId` as `\"1\"`, `1.5` and omitted; and a valid room with a bad title plus an invalid time → `invalid_title`. Also add a missing or non-string `startAt` → the offset message.",
+      "reported_by": [
+        "claude-test"
+      ],
+      "duplicate_count": 1,
+      "id": "F6",
+      "triage": "accepted",
+      "triage_note": "Primitive bodies, roomId type variants and title-before-time order are not pinned (reservations.ts:49-66).",
+      "key": "plan.md#Test Strategy|input shape coverage is thin the non object test uses only and null and the plan names no json string or number body the room tests do not cover roomid as a string such as 1 1 5 or a missing roomid th",
+      "possible_duplicates": [
+        "F9",
+        "F3",
+        "F8"
+      ],
+      "triage_set_at": "2026-11-22T13:58:49Z"
+    },
+    {
+      "severity": "medium",
+      "file": "plan.md#Test Strategy",
+      "line": "n/a",
+      "category": "tests",
+      "problem": "The Hono-free import-graph test is specified as \"follows relative imports … asserts no specifier matches\". It does not say it asserts that the walk actually reached `src/lib/errors.ts`, `src/lib/time.ts` and the repository files. It also does not say which forms of import it matches (`import type`, `export … from`, dynamic `import()`).",
+      "impact": "A resolver that fails on `.ts` extensions, or one that misses type-only imports, would pass vacuously. A Hono import could then return through `errors.ts` unnoticed, which is the exact regression this test exists to catch.",
+      "evidence": "The plan says \"`the service does not import hono`: follows relative imports from `src/services/reservations.ts` and asserts no specifier matches `hono`, `hono/*` or `@hono/*`\". `src/lib/errors.ts:1` is today a type-only Hono import.",
+      "recommended_fix": "Have the test assert that the visited set contains `errors.ts`, `time.ts`, `repositories/reservations.ts` and `repositories/rooms.ts`. It should also match `import type`, `export … from` and `import(` specifiers. Run it once against the unchanged `errors.ts` to show it fails.",
+      "reported_by": [
+        "claude-test"
+      ],
+      "duplicate_count": 1,
+      "id": "F7",
+      "triage": "accepted",
+      "triage_note": "Import-graph test could pass vacuously; assert visited files and cover type/re-export/dynamic forms.",
+      "key": "plan.md#Test Strategy|the hono free import graph test is specified as follows relative imports asserts no specifier matches it does not say it asserts that the walk actually reached src lib errors ts src lib time ts and th",
+      "possible_duplicates": [
+        "F8",
+        "F3",
+        "F9"
+      ],
+      "triage_set_at": "2026-11-22T13:58:49Z"
+    },
+    {
+      "severity": "low",
+      "file": "plan.md#Test Strategy",
+      "line": "n/a",
+      "category": "tests",
+      "problem": "The import-graph test only says it \"follows relative imports\". It does not say it also follows `export … from '…'` re-exports, `import type`, or dynamic `import()`. The constraint covers type-only and transitive imports.",
+      "impact": "A later `export type { X } from 'hono'`, or a re-export through a helper module, would get past the guard that Decision 13 says enforces the constraint.",
+      "evidence": "Plan: \"follows relative imports from `src/services/reservations.ts` and asserts no specifier matches `hono`…\". Request: \"not even type-only, directly or through a module it imports\".",
+      "recommended_fix": "Say that the test collects specifiers from `import … from`, `import type`, `export … from` and `import(...)` alike, and recurses through every relative one.",
+      "reported_by": [
+        "claude-general"
+      ],
+      "duplicate_count": 1,
+      "id": "F8",
+      "triage": "duplicate",
+      "triage_note": "Same as F7.",
+      "key": "plan.md#Test Strategy|the import graph test only says it follows relative imports it does not say it also follows export from re exports import type or dynamic import the constraint covers type only and transitive imports",
+      "possible_duplicates": [
+        "F7",
+        "F1",
+        "F2",
+        "F4",
+        "F5",
+        "F6"
+      ],
+      "triage_set_at": "2026-11-22T13:58:50Z"
+    },
+    {
+      "severity": "low",
+      "file": "plan.md#Test Strategy",
+      "line": "n/a",
+      "category": "tests",
+      "problem": "The non-object test uses only `[]` and `null`. A JSON primitive body such as `\"x\"` or `42` also takes the `typeof body !== 'object'` path at `:49`, but nothing pins it. The route will now pass `unknown` through, so it is exactly the input the type change touches.",
+      "impact": "If the moved check narrows differently, a primitive body could reach `body.roomId` and return `invalid_room_id` instead of `invalid_json`. No test would catch it.",
+      "evidence": "`src/routes/reservations.ts:49` `typeof body !== 'object' || body === null || Array.isArray(body)`. Plan: \"`[]` and `null` give 400 `invalid_json`\".",
+      "recommended_fix": "Add a string body and a number body to the non-object cases in the HTTP test and the service test.",
+      "reported_by": [
+        "claude-general"
+      ],
+      "duplicate_count": 1,
+      "id": "F9",
+      "triage": "duplicate",
+      "triage_note": "Same as F6 (primitive bodies).",
+      "key": "plan.md#Test Strategy|the non object test uses only and null a json primitive body such as x or 42 also takes the typeof body object path at 49 but nothing pins it the route will now pass unknown through so it is exactly t",
+      "possible_duplicates": [
+        "F6",
+        "F1",
+        "F2",
+        "F4",
+        "F5",
+        "F7"
+      ],
+      "triage_set_at": "2026-11-22T13:58:50Z"
+    },
+    {
+      "severity": "low",
+      "file": "plan.md#Units",
+      "line": "n/a",
+      "category": "risk",
+      "problem": "The plan says the characterization tests \"must pass on the current code before any `src` change\". But `hono-free-errors` and `repositories` have `depends_on: []`, so those units can edit `src` before the characterization tests exist.",
+      "impact": "The baseline might not be recorded against untouched code. In particular, the non-numeric id expectation is meant to be \"what the current code returns\", but it could be taken after `src` has already changed.",
+      "evidence": "`- name: hono-free-errors … depends_on: []` and `- name: repositories … depends_on: []`, against Unit characterization-tests step 2: \"Run `npm test` on the unchanged `src`\".",
+      "recommended_fix": "Make `hono-free-errors` and `repositories` depend on `characterization-tests`, or drop the \"before any src change\" claim and say only `src/routes/reservations.ts` is gated.",
+      "reported_by": [
+        "claude-general"
+      ],
+      "duplicate_count": 1,
+      "id": "F10",
+      "triage": "accepted",
+      "triage_note": "Unit dependencies contradict the 'baseline on unchanged src' claim.",
+      "key": "plan.md#Units|the plan says the characterization tests must pass on the current code before any src change but hono free errors and repositories have depends on so those units can edit src before the characterizati",
+      "triage_set_at": "2026-11-22T13:58:51Z"
+    }
+  ],
+  "pre_existing": []
+}

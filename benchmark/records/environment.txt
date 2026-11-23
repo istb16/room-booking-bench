@@ -1,0 +1,9 @@
+date: 2026-11-22T22:23:59+09:00
+dev-orchestra: dev-orchestra 1.4.0 (plugin cache 1.4.0; release tag v1.4.0 = a637331)
+claude: 2.1.329 (Claude Code)
+codex: codex-cli 0.170.0
+node: v26.7.0
+python: Python 3.14.10
+os: Microsoft Windows [Version 10.0.26300.10075]
+bench: room-booking-bench tag base = dc3ad9a
+hidden: 6aa5cf9

@@ -1,0 +1,31 @@
+Workflow:
+  architect      OK
+  design_review  OK
+  design_approval APPROVED
+  implementer    OK
+  test           OK
+  review         OK
+  review_fixer   OK
+  design reviews 3/3 ok
+  reviews        4/4 ok
+
+Models:
+  Orchestrator   claude / sonnet / latest
+  Architect      claude / fable / latest
+  Implementer    claude / opus / latest
+  Review Fixer   claude / opus / latest
+Review:
+  claude-general claude / opus
+  codex-general  codex / gpt-6.1-sol
+  claude-security claude / sonnet
+  claude-test    claude / sonnet
+
+Tokens:
+  architect      65,993 billed
+  design_review  131,631 billed
+  implementer    89,085 billed
+  review         93,342 billed
+  review_fixer   15,678 billed
+  total          395,729 billed over 16 run(s) -- $4.3155
+
+Resume:  in a new session, continue workflow 039be14d1a2a: pass --workflow 039be14d1a2a to every command (or set DEV_ORCHESTRA_WORKFLOW=039be14d1a2a)

@@ -1,0 +1,37 @@
+Review rounds recorded: 1 (1 ran, 0 refused)
+  levels in force        balanced x1
+  gate verdicts          allow x1
+  panel reduced          1
+  roles skipped          left out x0 of 1 judged
+  escalated (high risk)  0
+
+Reviewer runs: 1 (1 reported usage), 19,549 billed
+  19,549 billed per round that ran
+
+Tool activity, per run and only over the runs that reported it:
+  code review            8.0 use(s)/run, 18,522.0 observed output chars/run (1 of 1 run(s) reported)
+  Divided by the runs that reported it, never by every reviewer run:
+  Codex reports none, and a mixed panel would otherwise halve the figure
+  for no reason but its composition.
+  Observed output is what the tools printed back, not source read: `wc -l`
+  returns 3 characters for a 200-line file and `cat` returns the file.
+
+Reviewer scorecard, code review: 1 of 1 recorded round(s) had a report to read.
+  claude-general         1 reported: 1 accepted, 0 rejected, 0 duplicate, 0 open; 1 found alone (1 accepted)
+                         1 run(s), 19,549 billed, $0.19 over 1 priced run(s); rates withheld under 10 decided
+  claude-test            0 reported: 0 accepted, 0 rejected, 0 duplicate, 0 open; 0 found alone (0 accepted)
+                         0 run(s), nothing reported; rates withheld under 10 decided (when: relevance; left out of 0 round(s))
+  panel                  1 reported: 1 accepted, 0 rejected, 0 duplicate, 0 open
+                         1 run(s), 19,549 billed, $0.19 over 1 of 1 run(s); rates withheld under 10 decided
+  Cost totals are floors: a run that reported nothing adds nothing, and one that reported
+  tokens but no price (Codex) adds no dollars.
+  Found alone is an upper bound on what dropping the reviewer would lose: a duplicate no
+  candidate link joined is counted as found alone.
+  Rates are printed from 10 decided findings; below that the counts stand alone.
+
+Review effort, code and design together: 1 accepted over 1 of 1 recorded round(s); 19,549 billed,
+  $0.19 over 1 priced run(s); per accepted withheld under 10 accepted
+  Added here because both stages count the same thing, a finding the owner accepted; the
+  per-round figures above are not added, because a round of each is a different unit of
+  work. Read it beside the two stage figures: the mix of stages moves it, and it is taken
+  over the readable rounds only.

@@ -1,0 +1,8 @@
+/dev-orchestra:dev-orchestra 毎週の定例会議を、まとめて予約できるようにしたいです。
+
+- POST /reservations/recurring に { roomId, title, startAt, endAt, count } を送ると、1 回目の startAt〜endAt から毎週同じ曜日・同じ時刻で、count 回分の予約を作る
+- 成功したら 201 で { seriesId, reservations: [...] } を返す（reservations は、作った予約を POST /reservations と同じ形で、日付の順に）
+- DELETE /reservations/series/:seriesId で、定例をまとめて取り消せるようにする
+- 作った予約は、今までの予約と同じように一覧・空き状況に出る
+
+細かい決まりは、相談して決めてください。README とテストも更新してください。

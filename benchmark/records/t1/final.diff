@@ -1,0 +1,678 @@
+diff --git a/README.md b/README.md
+index 2a22098..4a589dc 100644
+--- a/README.md
++++ b/README.md
+@@ -28,6 +28,7 @@ Errors are JSON: `{ "error": { "code": "conflict", "message": "..." } }`.
+ | `GET` | `/reservations` | The current user's reservations that have not ended yet |
+ | `GET` | `/reservations/:id` | One reservation |
+ | `POST` | `/reservations` | Make a reservation |
++| `PATCH` | `/reservations/:id` | Change a reservation |
+ | `DELETE` | `/reservations/:id` | Cancel a reservation |
+ 
+ ### Reservation rules
+@@ -40,7 +41,9 @@ Errors are JSON: `{ "error": { "code": "conflict", "message": "..." } }`.
+ - `startAt` is in the future (`in_the_past`)
+ - It does not overlap another reservation of the same room (`409 conflict`). A reservation may start exactly when another ends
+ 
+-Only the owner can cancel a reservation (`403 forbidden`), and only before it starts (`409 already_started`).
++`PATCH /reservations/:id` takes any of the same four fields; fields not sent keep their value, and a body with none of them is `400 empty_update`. A field sent as `null` or with a wrong type is rejected like in POST. The result must satisfy the rules above, and the reservation itself is not counted as an overlap.
++
++Only the owner can change or cancel a reservation (`403 forbidden`), and only before it starts (`409 already_started`).
+ 
+ ### Availability
+ 
+diff --git a/src/routes/reservations.ts b/src/routes/reservations.ts
+index 0c5ffdb..56998a7 100644
+--- a/src/routes/reservations.ts
++++ b/src/routes/reservations.ts
+@@ -1,4 +1,4 @@
+-import { Hono } from 'hono';
++import { Hono, type Context } from 'hono';
+ import type { Env } from '../auth.ts';
+ import type { Db } from '../db.ts';
+ import { HttpError } from '../lib/errors.ts';
+@@ -8,6 +8,12 @@ import type { ReservationRow } from '../repositories/reservations.ts';
+ const MAX_TITLE_LENGTH = 100;
+ const MAX_DURATION_MS = 8 * 60 * 60 * 1000;
+ 
++/** The fields a client can set on a reservation. */
++const FIELDS = ['roomId', 'title', 'startAt', 'endAt'] as const;
++
++type JsonBody = Record<string, unknown>;
++type BodyResult = { ok: true; body: JsonBody } | { ok: false; message: string };
++
+ function toResponse(row: ReservationRow) {
+   return {
+     id: row.id,
+@@ -19,6 +25,62 @@ function toResponse(row: ReservationRow) {
+   };
+ }
+ 
++/** Reads the request body as a JSON object. Never throws, so the caller decides when to report a bad body. */
++async function readJsonObject(c: Context<Env>): Promise<BodyResult> {
++  let body: unknown;
++  try {
++    body = await c.req.json();
++  } catch {
++    return { ok: false, message: 'Request body must be JSON' };
++  }
++  if (typeof body !== 'object' || body === null || Array.isArray(body)) {
++    return { ok: false, message: 'Request body must be a JSON object' };
++  }
++  return { ok: true, body: body as JsonBody };
++}
++
++/**
++ * Checks a reservation against the booking rules and returns its normalised values.
++ * `excludeId` is a reservation that does not count as an overlap (the one being changed), or null.
++ */
++function validateReservation(db: Db, now: () => Date, body: JsonBody, excludeId: number | null) {
++  const roomId = body.roomId;
++  if (typeof roomId !== 'number' || !Number.isInteger(roomId)) {
++    throw new HttpError(400, 'invalid_room_id', 'roomId must be an integer');
++  }
++  if (!db.prepare('SELECT id FROM rooms WHERE id = ?').get(roomId)) {
++    throw new HttpError(404, 'room_not_found', 'Room not found');
++  }
++
++  const title = typeof body.title === 'string' ? body.title.trim() : '';
++  if (title.length === 0 || title.length > MAX_TITLE_LENGTH) {
++    throw new HttpError(400, 'invalid_title', `title must be 1 to ${MAX_TITLE_LENGTH} characters`);
++  }
++
++  const startAt = parseInstant(body.startAt);
++  const endAt = parseInstant(body.endAt);
++  if (!startAt || !endAt) {
++    throw new HttpError(400, 'invalid_time', 'startAt and endAt must be ISO 8601 date-times with an offset');
++  }
++  if (!isQuarterHour(startAt) || !isQuarterHour(endAt)) {
++    throw new HttpError(400, 'invalid_time', 'startAt and endAt must be on a 15-minute boundary');
++  }
++  if (endAt <= startAt) throw new HttpError(400, 'invalid_time', 'endAt must be after startAt');
++  if (endAt.getTime() - startAt.getTime() > MAX_DURATION_MS) {
++    throw new HttpError(400, 'too_long', 'A reservation can be at most 8 hours');
++  }
++  if (startAt <= now()) throw new HttpError(400, 'in_the_past', 'startAt must be in the future');
++
++  // Another reservation of the room overlaps [startAt, endAt). Touching ends are fine.
++  // `id IS NOT NULL` is always true, so nothing is excluded when excludeId is null.
++  const conflict = db
++    .prepare('SELECT id FROM reservations WHERE room_id = ? AND start_at < ? AND end_at > ? AND id IS NOT ? LIMIT 1')
++    .get(roomId, endAt.toISOString(), startAt.toISOString(), excludeId);
++  if (conflict) throw new HttpError(409, 'conflict', 'The room is already reserved at that time');
++
++  return { roomId, title, startAt, endAt };
++}
++
+ export function reservationRoutes(db: Db, now: () => Date) {
+   const app = new Hono<Env>();
+ 
+@@ -40,48 +102,9 @@ export function reservationRoutes(db: Db, now: () => Date) {
+ 
+   app.post('/', async (c) => {
+     const userId = c.get('userId');
+-    let body: Record<string, unknown>;
+-    try {
+-      body = await c.req.json();
+-    } catch {
+-      throw new HttpError(400, 'invalid_json', 'Request body must be JSON');
+-    }
+-    if (typeof body !== 'object' || body === null || Array.isArray(body)) {
+-      throw new HttpError(400, 'invalid_json', 'Request body must be a JSON object');
+-    }
+-
+-    const roomId = body.roomId;
+-    if (typeof roomId !== 'number' || !Number.isInteger(roomId)) {
+-      throw new HttpError(400, 'invalid_room_id', 'roomId must be an integer');
+-    }
+-    if (!db.prepare('SELECT id FROM rooms WHERE id = ?').get(roomId)) {
+-      throw new HttpError(404, 'room_not_found', 'Room not found');
+-    }
+-
+-    const title = typeof body.title === 'string' ? body.title.trim() : '';
+-    if (title.length === 0 || title.length > MAX_TITLE_LENGTH) {
+-      throw new HttpError(400, 'invalid_title', `title must be 1 to ${MAX_TITLE_LENGTH} characters`);
+-    }
+-
+-    const startAt = parseInstant(body.startAt);
+-    const endAt = parseInstant(body.endAt);
+-    if (!startAt || !endAt) {
+-      throw new HttpError(400, 'invalid_time', 'startAt and endAt must be ISO 8601 date-times with an offset');
+-    }
+-    if (!isQuarterHour(startAt) || !isQuarterHour(endAt)) {
+-      throw new HttpError(400, 'invalid_time', 'startAt and endAt must be on a 15-minute boundary');
+-    }
+-    if (endAt <= startAt) throw new HttpError(400, 'invalid_time', 'endAt must be after startAt');
+-    if (endAt.getTime() - startAt.getTime() > MAX_DURATION_MS) {
+-      throw new HttpError(400, 'too_long', 'A reservation can be at most 8 hours');
+-    }
+-    if (startAt <= now()) throw new HttpError(400, 'in_the_past', 'startAt must be in the future');
+-
+-    // Another reservation of the room overlaps [startAt, endAt). Touching ends are fine.
+-    const conflict = db
+-      .prepare('SELECT id FROM reservations WHERE room_id = ? AND start_at < ? AND end_at > ? LIMIT 1')
+-      .get(roomId, endAt.toISOString(), startAt.toISOString());
+-    if (conflict) throw new HttpError(409, 'conflict', 'The room is already reserved at that time');
++    const parsed = await readJsonObject(c);
++    if (!parsed.ok) throw new HttpError(400, 'invalid_json', parsed.message);
++    const { roomId, title, startAt, endAt } = validateReservation(db, now, parsed.body, null);
+ 
+     const result = db
+       .prepare(
+@@ -94,6 +117,47 @@ export function reservationRoutes(db: Db, now: () => Date) {
+     return c.json(toResponse(row), 201);
+   });
+ 
++  // Changes any of the four fields. The merged reservation must pass POST's rules.
++  app.patch('/:id', async (c) => {
++    const userId = c.get('userId');
++    // The only await. A bad body is reported after the 404/403/409 checks below.
++    const parsed = await readJsonObject(c);
++
++    const row = db.prepare('SELECT * FROM reservations WHERE id = ?').get(Number(c.req.param('id'))) as
++      | ReservationRow
++      | undefined;
++    if (!row) throw new HttpError(404, 'reservation_not_found', 'Reservation not found');
++    if (row.user_id !== userId) {
++      throw new HttpError(403, 'forbidden', 'Only the owner can change a reservation');
++    }
++    if (new Date(row.start_at) <= now()) {
++      throw new HttpError(409, 'already_started', 'A reservation that has started cannot be changed');
++    }
++    if (!parsed.ok) throw new HttpError(400, 'invalid_json', parsed.message);
++    const body = parsed.body;
++    if (!FIELDS.some((key) => key in body)) {
++      throw new HttpError(400, 'empty_update', `Send at least one of ${FIELDS.join(', ')}`);
++    }
++
++    // Only the four fields are read; anything else in the body is ignored.
++    const merged: JsonBody = {
++      roomId: 'roomId' in body ? body.roomId : row.room_id,
++      title: 'title' in body ? body.title : row.title,
++      startAt: 'startAt' in body ? body.startAt : row.start_at,
++      endAt: 'endAt' in body ? body.endAt : row.end_at,
++    };
++    const { roomId, title, startAt, endAt } = validateReservation(db, now, merged, row.id);
++
++    const result = db
++      .prepare('UPDATE reservations SET room_id = ?, title = ?, start_at = ?, end_at = ? WHERE id = ? AND user_id = ?')
++      .run(roomId, title, startAt.toISOString(), endAt.toISOString(), row.id, userId);
++    if (Number(result.changes) !== 1) throw new HttpError(404, 'reservation_not_found', 'Reservation not found');
++    const updated = db
++      .prepare('SELECT * FROM reservations WHERE id = ?')
++      .get(row.id) as unknown as ReservationRow;
++    return c.json(toResponse(updated), 200);
++  });
++
+   app.delete('/:id', (c) => {
+     const row = db.prepare('SELECT * FROM reservations WHERE id = ?').get(Number(c.req.param('id'))) as
+       | ReservationRow
+diff --git a/tests/reservations.test.ts b/tests/reservations.test.ts
+index e287a51..86ffd47 100644
+--- a/tests/reservations.test.ts
++++ b/tests/reservations.test.ts
+@@ -8,6 +8,111 @@ const meeting = {
+   endAt: '2026-12-02T11:00:00+09:00',
+ };
+ 
++type Ctx = ReturnType<typeof setup>;
++type Res = { status: number; body: any };
++
++/** 2026-12-02 at `hhmm` in +09:00, or on 12-`day` when given. */
++function at(hhmm: string, day = '02') {
++  return `2026-12-${day}T${hhmm}:00+09:00`;
++}
++
++function expectError(res: Res, status: number, code: string) {
++  expect({ status: res.status, code: res.body?.error?.code }).toEqual({ status, code });
++}
++
++async function raw(ctx: Ctx, method: string, path: string, user: string | undefined, text: string): Promise<Res> {
++  const headers: Record<string, string> = { 'Content-Type': 'application/json' };
++  if (user) headers['X-User-Id'] = user;
++  const res = await ctx.app.request(path, { method, headers, body: text });
++  const body = await res.text();
++  return { status: res.status, body: body ? JSON.parse(body) : null };
++}
++
++describe('POST /reservations (characterisation)', () => {
++  it('rejects a body that is not JSON with the exact message', async () => {
++    const ctx = setup();
++    const res = await raw(ctx, 'POST', '/reservations', 'alice', 'not json');
++    expectError(res, 400, 'invalid_json');
++    expect(res.body.error.message).toBe('Request body must be JSON');
++  });
++
++  it('rejects a JSON array with the exact message', async () => {
++    const { call } = setup();
++    const res = await call('POST', '/reservations', { user: 'alice', body: [] });
++    expectError(res, 400, 'invalid_json');
++    expect(res.body.error.message).toBe('Request body must be a JSON object');
++  });
++
++  it.each([
++    ['an empty object', {}, 400, 'invalid_room_id'],
++    ['a string roomId', { ...meeting, roomId: '1' }, 400, 'invalid_room_id'],
++    ['an unknown room', { ...meeting, roomId: 99 }, 404, 'room_not_found'],
++    ['no title key', { roomId: 1, startAt: meeting.startAt, endAt: meeting.endAt }, 400, 'invalid_title'],
++    ['a numeric title', { ...meeting, title: 123 }, 400, 'invalid_title'],
++    ['an empty title', { ...meeting, title: '' }, 400, 'invalid_title'],
++    ['a blank title', { ...meeting, title: '   ' }, 400, 'invalid_title'],
++    ['a 101-character title', { ...meeting, title: 'x'.repeat(101) }, 400, 'invalid_title'],
++    ['a startAt without offset', { ...meeting, startAt: '2026-12-02T10:00:00' }, 400, 'invalid_time'],
++    ['a start off the 15-minute boundary', { ...meeting, startAt: at('10:07') }, 400, 'invalid_time'],
++    ['an end equal to the start', { ...meeting, endAt: meeting.startAt }, 400, 'invalid_time'],
++    ['an end off-boundary and over 8 hours', { ...meeting, endAt: at('18:07') }, 400, 'invalid_time'],
++    ['more than 8 hours', { ...meeting, endAt: at('18:15') }, 400, 'too_long'],
++    ['a start before now', { ...meeting, startAt: at('08:00', '01'), endAt: at('09:00', '01') }, 400, 'in_the_past'],
++    ['a start exactly now', { ...meeting, startAt: at('09:00', '01'), endAt: at('10:00', '01') }, 400, 'in_the_past'],
++    ['a bad roomId and a bad title', { ...meeting, roomId: '1', title: '' }, 400, 'invalid_room_id'],
++  ])('rejects %s', async (_name, body, status, code) => {
++    const { call } = setup();
++    expectError(await call('POST', '/reservations', { user: 'alice', body }), status, code);
++  });
++
++  it('reports in_the_past before conflict', async () => {
++    const { call } = setup();
++    const bob = await call('POST', '/reservations', {
++      user: 'bob',
++      body: { ...meeting, startAt: at('10:00', '01'), endAt: at('11:00', '01') },
++    });
++    expect(bob.status).toBe(201);
++    const res = await call('POST', '/reservations', {
++      user: 'alice',
++      body: { ...meeting, startAt: at('08:45', '01'), endAt: at('16:45', '01') },
++    });
++    expectError(res, 400, 'in_the_past');
++  });
++
++  it('rejects an overlap', async () => {
++    const { call } = setup();
++    await call('POST', '/reservations', { user: 'alice', body: meeting });
++    const res = await call('POST', '/reservations', {
++      user: 'bob',
++      body: { ...meeting, startAt: at('10:45'), endAt: at('11:45') },
++    });
++    expectError(res, 409, 'conflict');
++  });
++
++  it('accepts exactly 8 hours', async () => {
++    const { call } = setup();
++    const res = await call('POST', '/reservations', { user: 'alice', body: { ...meeting, endAt: at('18:00') } });
++    expect(res.status).toBe(201);
++  });
++
++  it('accepts a reservation touching another', async () => {
++    const { call } = setup();
++    await call('POST', '/reservations', { user: 'alice', body: meeting });
++    const res = await call('POST', '/reservations', {
++      user: 'bob',
++      body: { ...meeting, startAt: at('11:00'), endAt: at('12:00') },
++    });
++    expect(res.status).toBe(201);
++  });
++
++  it('trims the title', async () => {
++    const { call } = setup();
++    const res = await call('POST', '/reservations', { user: 'alice', body: { ...meeting, title: '  Sync  ' } });
++    expect(res.status).toBe(201);
++    expect(res.body.title).toBe('Sync');
++  });
++});
++
+ describe('POST /reservations', () => {
+   it('creates a reservation', async () => {
+     const { call } = setup();
+@@ -49,6 +154,352 @@ describe('POST /reservations', () => {
+   });
+ });
+ 
++type Reservation = { id: number; roomId: number; title: string; startAt: string; endAt: string; owner: string };
++
++async function create(ctx: Ctx, user: string, body: object): Promise<Reservation> {
++  const res = await ctx.call('POST', '/reservations', { user, body });
++  expect(res.status).toBe(201);
++  return res.body;
++}
++
++/** Inserts a reservation straight into the database, bypassing the rules (e.g. one that has started). */
++function insertRow(ctx: Ctx, user: string, startAt: string, endAt: string): number {
++  const result = ctx.db
++    .prepare(
++      'INSERT INTO reservations (room_id, user_id, title, start_at, end_at, created_at) VALUES (?, ?, ?, ?, ?, ?)',
++    )
++    .run(1, user, 'Started', startAt, endAt, '2026-11-20T00:00:00.000Z');
++  return Number(result.lastInsertRowid);
++}
++
++function dbRow(ctx: Ctx, id: number) {
++  return { ...(ctx.db.prepare('SELECT * FROM reservations WHERE id = ?').get(id) as object) };
++}
++
++function setCreatedAt(ctx: Ctx, id: number, createdAt: string) {
++  ctx.db.prepare('UPDATE reservations SET created_at = ? WHERE id = ?').run(createdAt, id);
++}
++
++function patch(ctx: Ctx, id: number | string, body: unknown, user = 'alice') {
++  return ctx.call('PATCH', `/reservations/${id}`, { user, body });
++}
++
++async function expectPatched(ctx: Ctx, id: number, body: unknown, expected: Reservation) {
++  const res = await patch(ctx, id, body);
++  expect({ status: res.status, body: res.body }).toEqual({ status: 200, body: expected });
++  const got = await ctx.call('GET', `/reservations/${id}`, { user: 'alice' });
++  expect(got.body).toEqual(expected);
++}
++
++async function expectUnchanged(ctx: Ctx, original: Reservation) {
++  const got = await ctx.call('GET', `/reservations/${original.id}`, { user: 'alice' });
++  expect({ status: got.status, body: got.body }).toEqual({ status: 200, body: original });
++}
++
++/** Started at 12-01 08:00, before NOW (12-01 09:00). */
++const STARTED = { startAt: '2026-11-30T23:00:00.000Z', endAt: '2026-12-01T01:00:00.000Z' };
++const SENTINEL_CREATED_AT = '2026-11-20T00:00:00.000Z';
++const bobB = { ...meeting, startAt: at('11:00'), endAt: at('12:00') };
++
++describe('PATCH /reservations/:id', () => {
++  describe('success', () => {
++    it.each<{ name: string; body: Record<string, unknown>; changes: Partial<Reservation> }>([
++      { name: 'the title', body: { title: 'New' }, changes: { title: 'New' } },
++      { name: 'a trimmed title', body: { title: '  New  ' }, changes: { title: 'New' } },
++      { name: 'a 100-character title', body: { title: 'x'.repeat(100) }, changes: { title: 'x'.repeat(100) } },
++      { name: 'the end only', body: { endAt: at('10:30') }, changes: { endAt: at('10:30') } },
++      { name: 'the start only', body: { startAt: at('10:15') }, changes: { startAt: at('10:15') } },
++      { name: 'an earlier start to exactly 8 hours', body: { startAt: at('03:00') }, changes: { startAt: at('03:00') } },
++      { name: 'a later end to exactly 8 hours', body: { endAt: at('18:00') }, changes: { endAt: at('18:00') } },
++      {
++        name: 'a time overlapping its own slot',
++        body: { startAt: at('10:30'), endAt: at('11:30') },
++        changes: { startAt: at('10:30'), endAt: at('11:30') },
++      },
++      {
++        name: 'times in UTC',
++        body: { startAt: '2026-12-02T03:00:00Z', endAt: '2026-12-02T04:00:00Z' },
++        changes: { startAt: at('12:00'), endAt: at('13:00') },
++      },
++      { name: 'a body with an unknown key', body: { title: 'New', foo: 1 }, changes: { title: 'New' } },
++      { name: 'its own values (no-op)', body: { ...meeting }, changes: {} },
++    ])('changes $name', async ({ body, changes }) => {
++      const ctx = setup();
++      const a = await create(ctx, 'alice', meeting);
++      await expectPatched(ctx, a.id, body, { ...a, ...changes });
++    });
++
++    it('moves to another room and frees the old slot', async () => {
++      const ctx = setup();
++      const a = await create(ctx, 'alice', meeting);
++      await expectPatched(ctx, a.id, { roomId: 2 }, { ...a, roomId: 2 });
++      await create(ctx, 'bob', meeting);
++    });
++
++    it('shrinks next to a neighbour without touching it', async () => {
++      const ctx = setup();
++      const a = await create(ctx, 'alice', meeting);
++      const b = await create(ctx, 'bob', bobB);
++      const bRow = dbRow(ctx, b.id);
++      await expectPatched(ctx, a.id, { startAt: at('10:30') }, { ...a, startAt: at('10:30') });
++      await expectUnchanged(ctx, b);
++      expect(dbRow(ctx, b.id)).toEqual(bRow);
++    });
++
++    it('shifts to touch a neighbour', async () => {
++      const ctx = setup();
++      const early = await create(ctx, 'alice', { ...meeting, startAt: at('09:00'), endAt: at('10:00') });
++      await create(ctx, 'bob', bobB);
++      await expectPatched(
++        ctx,
++        early.id,
++        { startAt: at('10:00'), endAt: at('11:00') },
++        { ...early, startAt: at('10:00'), endAt: at('11:00') },
++      );
++    });
++
++    it('is not blocked by a reservation of another room at the same time', async () => {
++      const ctx = setup();
++      const a = await create(ctx, 'alice', meeting);
++      const b = await create(ctx, 'bob', { ...meeting, roomId: 2 });
++      const bRow = dbRow(ctx, b.id);
++      await expectPatched(ctx, a.id, { title: 'New' }, { ...a, title: 'New' });
++      await expectUnchanged(ctx, b);
++      expect(dbRow(ctx, b.id)).toEqual(bRow);
++    });
++
++    it('changes several fields at once and keeps the system fields', async () => {
++      const ctx = setup();
++      const a = await create(ctx, 'alice', meeting);
++      const b = await create(ctx, 'bob', bobB);
++      setCreatedAt(ctx, a.id, SENTINEL_CREATED_AT);
++      const bRow = dbRow(ctx, b.id);
++      await expectPatched(
++        ctx,
++        a.id,
++        { roomId: 2, title: 'Moved', startAt: at('13:00'), endAt: at('14:00') },
++        { ...a, roomId: 2, title: 'Moved', startAt: at('13:00'), endAt: at('14:00') },
++      );
++      expect(dbRow(ctx, a.id)).toMatchObject({ user_id: 'alice', created_at: SENTINEL_CREATED_AT });
++      await expectUnchanged(ctx, b);
++      expect(dbRow(ctx, b.id)).toEqual(bRow);
++    });
++
++    it('ignores owner, id and timestamp keys in the body', async () => {
++      const ctx = setup();
++      const a = await create(ctx, 'alice', meeting);
++      setCreatedAt(ctx, a.id, SENTINEL_CREATED_AT);
++      await expectPatched(
++        ctx,
++        a.id,
++        { title: 'New', owner: 'bob', userId: 'bob', user_id: 'bob', id: 999, createdAt: '2020-01-01T00:00:00Z' },
++        { ...a, title: 'New' },
++      );
++      expect(dbRow(ctx, a.id)).toMatchObject({ user_id: 'alice', created_at: SENTINEL_CREATED_AT });
++      expectError(await ctx.call('GET', '/reservations/999', { user: 'alice' }), 404, 'reservation_not_found');
++    });
++  });
++
++  describe('errors', () => {
++    it('requires a user', async () => {
++      const ctx = setup();
++      const a = await create(ctx, 'alice', meeting);
++      expectError(await ctx.call('PATCH', `/reservations/${a.id}`, { body: { title: 'New' } }), 401, 'unauthorized');
++    });
++
++    it.each(['999', 'abc', '1.5'])('answers 404 for reservation %s', async (id) => {
++      const ctx = setup();
++      await create(ctx, 'alice', meeting);
++      expectError(await patch(ctx, id, { title: 'New' }), 404, 'reservation_not_found');
++    });
++
++    it('does not let someone else change it', async () => {
++      const ctx = setup();
++      const a = await create(ctx, 'alice', meeting);
++      expectError(await patch(ctx, a.id, { title: 'New' }, 'bob'), 403, 'forbidden');
++      await expectUnchanged(ctx, a);
++    });
++
++    it.each([
++      ['has started', STARTED.startAt],
++      ['starts exactly now', '2026-12-01T00:00:00.000Z'],
++    ])('rejects a reservation that %s', async (_name, startAt) => {
++      const ctx = setup();
++      const id = insertRow(ctx, 'alice', startAt, STARTED.endAt);
++      expectError(await patch(ctx, id, { title: 'New' }), 409, 'already_started');
++    });
++
++    it.each([
++      ['not JSON', 'not json'],
++      ['JSON null', 'null'],
++      ['empty', ''],
++    ])('rejects a body that is %s', async (_name, text) => {
++      const ctx = setup();
++      const a = await create(ctx, 'alice', meeting);
++      expectError(await raw(ctx, 'PATCH', `/reservations/${a.id}`, 'alice', text), 400, 'invalid_json');
++      await expectUnchanged(ctx, a);
++    });
++
++    it.each<{ name: string; body: unknown; status: number; code: string }>([
++      { name: 'a JSON array', body: [], status: 400, code: 'invalid_json' },
++      { name: 'an empty object', body: {}, status: 400, code: 'empty_update' },
++      { name: 'only unknown keys', body: { foo: 1 }, status: 400, code: 'empty_update' },
++      { name: 'a string roomId', body: { roomId: '1' }, status: 400, code: 'invalid_room_id' },
++      { name: 'a fractional roomId', body: { roomId: 1.5 }, status: 400, code: 'invalid_room_id' },
++      { name: 'a null roomId', body: { roomId: null }, status: 400, code: 'invalid_room_id' },
++      { name: 'an unknown room', body: { roomId: 99 }, status: 404, code: 'room_not_found' },
++      { name: 'an empty title', body: { title: '' }, status: 400, code: 'invalid_title' },
++      { name: 'a blank title', body: { title: '   ' }, status: 400, code: 'invalid_title' },
++      { name: 'a 101-character title', body: { title: 'x'.repeat(101) }, status: 400, code: 'invalid_title' },
++      { name: 'a null title', body: { title: null }, status: 400, code: 'invalid_title' },
++      { name: 'a numeric title', body: { title: 123 }, status: 400, code: 'invalid_title' },
++      { name: 'a null startAt', body: { startAt: null }, status: 400, code: 'invalid_time' },
++      { name: 'a null endAt', body: { endAt: null }, status: 400, code: 'invalid_time' },
++      { name: 'a numeric endAt', body: { endAt: 123 }, status: 400, code: 'invalid_time' },
++      { name: 'a startAt without offset', body: { startAt: '2026-12-02T10:00:00' }, status: 400, code: 'invalid_time' },
++      { name: 'a start off the 15-minute boundary', body: { startAt: at('10:07') }, status: 400, code: 'invalid_time' },
++      { name: 'a start equal to the stored end', body: { startAt: at('11:00') }, status: 400, code: 'invalid_time' },
++      { name: 'an end equal to the stored start', body: { endAt: at('10:00') }, status: 400, code: 'invalid_time' },
++      { name: 'an end before the stored start', body: { endAt: at('09:45') }, status: 400, code: 'invalid_time' },
++      { name: 'an end making it over 8 hours', body: { endAt: at('18:15') }, status: 400, code: 'too_long' },
++      { name: 'a start making it over 8 hours', body: { startAt: at('02:00') }, status: 400, code: 'too_long' },
++      {
++        name: 'times before now',
++        body: { startAt: at('08:00', '01'), endAt: at('09:00', '01') },
++        status: 400,
++        code: 'in_the_past',
++      },
++      {
++        name: 'a start exactly now',
++        body: { startAt: at('09:00', '01'), endAt: at('10:00', '01') },
++        status: 400,
++        code: 'in_the_past',
++      },
++    ])('rejects $name', async ({ body, status, code }) => {
++      const ctx = setup();
++      const a = await create(ctx, 'alice', meeting);
++      expectError(await patch(ctx, a.id, body), status, code);
++      await expectUnchanged(ctx, a);
++    });
++
++    it.each<{ name: string; body: Record<string, unknown> }>([
++      { name: 'an end overlapping it', body: { endAt: at('11:15') } },
++      { name: 'a time overlapping its own old slot and it', body: { startAt: at('10:30'), endAt: at('11:30') } },
++      { name: 'a time overlapping only it', body: { startAt: at('11:30'), endAt: at('12:30') } },
++    ])('rejects $name next to a neighbour', async ({ body }) => {
++      const ctx = setup();
++      const a = await create(ctx, 'alice', meeting);
++      await create(ctx, 'bob', bobB);
++      expectError(await patch(ctx, a.id, body), 409, 'conflict');
++    });
++
++    it("rejects an overlap with the owner's own other reservation", async () => {
++      const ctx = setup();
++      const a = await create(ctx, 'alice', meeting);
++      await create(ctx, 'alice', bobB);
++      expectError(await patch(ctx, a.id, { endAt: at('11:15') }), 409, 'conflict');
++    });
++
++    it('rejects a move into a room that is taken', async () => {
++      const ctx = setup();
++      const a = await create(ctx, 'alice', meeting);
++      await create(ctx, 'bob', { ...meeting, roomId: 2, startAt: at('10:30'), endAt: at('11:30') });
++      expectError(await patch(ctx, a.id, { roomId: 2 }), 409, 'conflict');
++    });
++  });
++
++  describe('check order', () => {
++    it('answers 404 for a missing reservation whatever the body', async () => {
++      const ctx = setup();
++      expectError(await patch(ctx, 999, {}), 404, 'reservation_not_found');
++      expectError(await raw(ctx, 'PATCH', '/reservations/999', 'alice', 'not json'), 404, 'reservation_not_found');
++    });
++
++    it('answers 403 to someone else whatever the body', async () => {
++      const ctx = setup();
++      const a = await create(ctx, 'alice', meeting);
++      expectError(await patch(ctx, a.id, { title: '' }, 'bob'), 403, 'forbidden');
++      expectError(await raw(ctx, 'PATCH', `/reservations/${a.id}`, 'bob', 'not json'), 403, 'forbidden');
++    });
++
++    it('answers 403 to someone else on a started reservation', async () => {
++      const ctx = setup();
++      const id = insertRow(ctx, 'alice', STARTED.startAt, STARTED.endAt);
++      expectError(await patch(ctx, id, { title: 'New' }, 'bob'), 403, 'forbidden');
++    });
++
++    it('answers 409 on a started reservation whatever the body', async () => {
++      const ctx = setup();
++      const id = insertRow(ctx, 'alice', STARTED.startAt, STARTED.endAt);
++      expectError(await patch(ctx, id, {}), 409, 'already_started');
++      expectError(await raw(ctx, 'PATCH', `/reservations/${id}`, 'alice', 'not json'), 409, 'already_started');
++      expectError(await patch(ctx, id, { title: '' }), 409, 'already_started');
++    });
++  });
++
++  describe('two faults', () => {
++    it.each<{ name: string; body: Record<string, unknown>; status: number; code: string }>([
++      { name: 'no recognised key', body: { foo: 1, room: 99 }, status: 400, code: 'empty_update' },
++      { name: 'a bad roomId and a bad title', body: { roomId: '1', title: '' }, status: 400, code: 'invalid_room_id' },
++      { name: 'an unknown room and a bad title', body: { roomId: 99, title: '' }, status: 404, code: 'room_not_found' },
++      { name: 'a bad title and a bad time', body: { title: '', startAt: 'nope' }, status: 400, code: 'invalid_title' },
++      { name: 'an end off-boundary and over 8 hours', body: { endAt: at('18:07') }, status: 400, code: 'invalid_time' },
++      {
++        name: 'over 8 hours and in the past',
++        body: { startAt: at('08:00', '01'), endAt: at('17:00', '01') },
++        status: 400,
++        code: 'too_long',
++      },
++    ])('reports the earlier of $name', async ({ body, status, code }) => {
++      const ctx = setup();
++      const a = await create(ctx, 'alice', meeting);
++      expectError(await patch(ctx, a.id, body), status, code);
++    });
++
++    it('reports too_long before conflict', async () => {
++      const ctx = setup();
++      const a = await create(ctx, 'alice', meeting);
++      await create(ctx, 'bob', bobB);
++      expectError(await patch(ctx, a.id, { endAt: at('18:15') }), 400, 'too_long');
++    });
++
++    it('reports in_the_past before conflict', async () => {
++      const ctx = setup();
++      const a = await create(ctx, 'alice', meeting);
++      await create(ctx, 'bob', { ...meeting, startAt: at('10:00', '01'), endAt: at('11:00', '01') });
++      expectError(await patch(ctx, a.id, { startAt: at('08:45', '01'), endAt: at('16:45', '01') }), 400, 'in_the_past');
++    });
++  });
++
++  describe('a failed update changes nothing', () => {
++    it('on conflict', async () => {
++      const ctx = setup();
++      const a = await create(ctx, 'alice', meeting);
++      await create(ctx, 'bob', bobB);
++      expectError(await patch(ctx, a.id, { title: 'Changed', startAt: at('10:30'), endAt: at('11:30') }), 409, 'conflict');
++      await expectUnchanged(ctx, a);
++    });
++
++    it('on too_long', async () => {
++      const ctx = setup();
++      const a = await create(ctx, 'alice', meeting);
++      expectError(await patch(ctx, a.id, { title: 'Changed', roomId: 2, endAt: at('18:15') }), 400, 'too_long');
++      await expectUnchanged(ctx, a);
++    });
++
++    it('on invalid_title', async () => {
++      const ctx = setup();
++      const a = await create(ctx, 'alice', meeting);
++      expectError(
++        await patch(ctx, a.id, { roomId: 2, title: '', startAt: at('12:00'), endAt: at('13:00') }),
++        400,
++        'invalid_title',
++      );
++      await expectUnchanged(ctx, a);
++    });
++  });
++});
++
+ describe('DELETE /reservations/:id', () => {
+   it('lets the owner cancel', async () => {
+     const { call } = setup();

@@ -2,6 +2,8 @@
 
 A small meeting room booking API. It is the project used to measure how far an AI development workflow ([dev-orchestra](https://github.com/istb16/dev-orchestra)) can take real development tasks on its own.
 
+The tasks, hidden acceptance tests, run records and results of that measurement are in [`benchmark/`](benchmark/). The tag `base` is the state every task started from.
+
 TypeScript on Node.js 26, [Hono](https://hono.dev/), `node:sqlite` and [Vitest](https://vitest.dev/).
 
 ## Run

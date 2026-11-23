@@ -1,0 +1,248 @@
+{
+  "generated_at": "2026-11-22T15:07:04Z",
+  "iteration": 2,
+  "lineage": "2a8faab78572|main|",
+  "snapshot": {
+    "sha256": "c7eddd2548fa0650cfb01b25cadbc0552d7522730cf2ba68aa20cc0d71f7d802",
+    "files": [
+      ".ai/workflows/a23f5edc1be9/plan.md"
+    ],
+    "over_budget": false,
+    "budget_chars": 37098,
+    "round_id": "bb71f35a144148c4950c7300b641f8f1"
+  },
+  "coverage": {
+    "round": "complete",
+    "change": "complete",
+    "unverified_since": null,
+    "change_chars": 20085,
+    "inline_chars": 400000
+  },
+  "reviewers": [
+    {
+      "id": "claude-general",
+      "provider": "claude",
+      "role": "general",
+      "model": "sonnet",
+      "status": "ok",
+      "error": "",
+      "duration_seconds": 25.67,
+      "findings": 0,
+      "report": ".ai/workflows/a23f5edc1be9/reviews/design/claude-general.md",
+      "invoked": true,
+      "delivery": "inline",
+      "change_chars": 20085,
+      "inline_chars": 400000,
+      "snapshot": "c7eddd2548fa",
+      "over_budget": false,
+      "budget_chars": 37098,
+      "usage": {
+        "input_tokens": 10,
+        "output_tokens": 2607,
+        "total_tokens": null,
+        "cache_read_tokens": 122022,
+        "cache_write_tokens": 30558,
+        "cost_usd": 0.1605242,
+        "billed_tokens": 33175,
+        "prompt_chars": 42515,
+        "tool_uses": 11,
+        "tool_uses_by_name": {
+          "Read": 9,
+          "Grep": 2
+        },
+        "tool_output_chars": 19542,
+        "source": "claude result event",
+        "measured": true
+      }
+    },
+    {
+      "id": "claude-security",
+      "provider": "claude",
+      "role": "security",
+      "model": "sonnet",
+      "status": "ok",
+      "error": "",
+      "duration_seconds": 11.64,
+      "findings": 0,
+      "report": ".ai/workflows/a23f5edc1be9/reviews/design/claude-security.md",
+      "invoked": true,
+      "delivery": "inline",
+      "change_chars": 20085,
+      "inline_chars": 400000,
+      "snapshot": "c7eddd2548fa",
+      "over_budget": false,
+      "budget_chars": 37098,
+      "usage": {
+        "input_tokens": 6,
+        "output_tokens": 898,
+        "total_tokens": null,
+        "cache_read_tokens": 55891,
+        "cache_write_tokens": 24960,
+        "cost_usd": 0.1144211,
+        "billed_tokens": 25864,
+        "prompt_chars": 42354,
+        "tool_uses": 4,
+        "tool_uses_by_name": {
+          "Read": 3,
+          "Grep": 1
+        },
+        "tool_output_chars": 10987,
+        "source": "claude result event",
+        "measured": true
+      }
+    },
+    {
+      "id": "claude-test",
+      "provider": "claude",
+      "role": "test",
+      "model": "sonnet",
+      "status": "ok",
+      "error": "",
+      "duration_seconds": 41.71,
+      "findings": 5,
+      "report": ".ai/workflows/a23f5edc1be9/reviews/design/claude-test.md",
+      "invoked": true,
+      "delivery": "inline",
+      "change_chars": 20085,
+      "inline_chars": 400000,
+      "snapshot": "c7eddd2548fa",
+      "over_budget": false,
+      "budget_chars": 37098,
+      "usage": {
+        "input_tokens": 6,
+        "output_tokens": 4525,
+        "total_tokens": null,
+        "cache_read_tokens": 56288,
+        "cache_write_tokens": 27564,
+        "cost_usd": 0.16114679999999998,
+        "billed_tokens": 32095,
+        "prompt_chars": 42353,
+        "tool_uses": 5,
+        "tool_uses_by_name": {
+          "Read": 5
+        },
+        "tool_output_chars": 15363,
+        "source": "claude result event",
+        "measured": true
+      }
+    }
+  ],
+  "counts": {
+    "findings_total": 5,
+    "by_severity": {
+      "critical": 0,
+      "high": 0,
+      "medium": 3,
+      "low": 2
+    },
+    "duplicates_merged": 0,
+    "reviewers_total": 3,
+    "reviewers_ok": 3,
+    "reviewers_partial": 0,
+    "reviewers_failed": 0,
+    "snapshot_reviewers_total": 3,
+    "snapshot_reviewers_ok": 3,
+    "snapshot_reviewers_partial": 0,
+    "snapshot_reviewers_failed": 0,
+    "duplicate_candidates": 0
+  },
+  "duplicate_candidates": [],
+  "findings": [
+    {
+      "severity": "medium",
+      "file": "plan.md#Test Strategy (`cancels a whole series`, `keeps an occurrence…`)",
+      "line": "n/a",
+      "category": "tests",
+      "problem": "No test checks that series delete is scoped to its own series. Nothing checks that the same user's one-off reservations, a second series, or another user's reservations survive.",
+      "impact": "A handler that drops the `series_id = ?` filter, or deletes by `user_id`, still passes. In `cancels a whole series` the only data is the one series.",
+      "evidence": "`cancels a whole series` asserts \"the list is empty\". The list is the creator's list only, with a single series.",
+      "recommended_fix": "Before deleting, create a second series and a one-off for the same user, plus a reservation for another user. Assert all of them remain after the delete.",
+      "reported_by": [
+        "claude-test"
+      ],
+      "duplicate_count": 1,
+      "id": "F1",
+      "triage": "accepted",
+      "triage_note": "cheap, valid test gaps for series scoping, touching ends and seriesId on every response",
+      "key": "plan.md#Test Strategy (`cancels a whole series`, `keeps an occurrence…`)|no test checks that series delete is scoped to its own series nothing checks that the same user s one off reservations a second series or another user s reservations survive",
+      "triage_set_at": "2026-11-22T15:07:17Z"
+    },
+    {
+      "severity": "medium",
+      "file": "plan.md#Test Strategy (`creates nothing when one week conflicts`, `lists every conflicting week`)",
+      "line": "n/a",
+      "category": "tests",
+      "problem": "The overlap boundary is never tested for the recurring route. The plan does not say which week the conflict is in, and no case has an existing reservation touching an occurrence end to start. No case has the same slot in a different room. No case has a reservation by another user, which is the realistic conflict.",
+      "impact": "A `<=`/`>=` slip in the new per-occurrence query, or one that drops `room_id`, gives false 409s or misses real ones without any test failing.",
+      "evidence": "\"`conflicts` equals the one clashing start\"; the touching and different-room cases appear nowhere in the Test Strategy.",
+      "recommended_fix": "Add `allows touching and other-room reservations`, expecting 201 when an existing one ends exactly at an occurrence start and another sits in a different room. Pin the conflict at week 1 in one test and in the middle in another.",
+      "reported_by": [
+        "claude-test"
+      ],
+      "duplicate_count": 1,
+      "id": "F2",
+      "triage": "accepted",
+      "triage_note": "cheap, valid test gaps for series scoping, touching ends and seriesId on every response",
+      "key": "plan.md#Test Strategy (`creates nothing when one week conflicts`, `lists every conflicting week`)|the overlap boundary is never tested for the recurring route the plan does not say which week the conflict is in and no case has an existing reservation touching an occurrence end to start no case has",
+      "triage_set_at": "2026-11-22T15:07:17Z"
+    },
+    {
+      "severity": "medium",
+      "file": "plan.md#Test Strategy (`returns 404 for an unknown series`) / D14",
+      "line": "n/a",
+      "category": "tests",
+      "problem": "`/^\\d+$/` followed by `Number()` still accepts `01`, `001` and `+0`-style zero padding, so several URLs reach series 1. This contradicts D14's \"one URL per series\". The 404 test lists `999`, `abc`, `1e0` and `0x1`, but not `01`.",
+      "impact": "The implementation passes every named test while `DELETE /series/01` cancels series 1. The F6 fix is only partly closed.",
+      "evidence": "D14 \"digits only … One URL per series\"; the test lists ids `999`, `abc`, `1e0`, `0x1`. `src/routes/reservations.ts:34` uses `Number(param)`.",
+      "recommended_fix": "Use `/^[1-9]\\d*$/` and add `01` and `0` to the 404 ids. Also add a digit string above `Number.MAX_SAFE_INTEGER`.",
+      "reported_by": [
+        "claude-test"
+      ],
+      "duplicate_count": 1,
+      "id": "F3",
+      "triage": "accepted",
+      "triage_note": "use /^[1-9]\\d*$/ so 01 does not alias series 1",
+      "key": "plan.md#Test Strategy (`returns 404 for an unknown series`) / D14|d followed by number still accepts 01 001 and 0 style zero padding so several urls reach series 1 this contradicts d14 s one url per series the 404 test lists 999 abc 1e0 and 0x1 but not 01",
+      "triage_set_at": "2026-11-22T15:07:17Z"
+    },
+    {
+      "severity": "low",
+      "file": "plan.md#Test Strategy (`adds series_id to an existing database file`)",
+      "line": "n/a",
+      "category": "tests",
+      "problem": "F8 asked for the FK to be asserted, and the plan covers only the index. Nothing shows that the `ALTER`-added column carries the `REFERENCES` clause.",
+      "impact": "An `ALTER TABLE ADD COLUMN series_id INTEGER` without the reference would pass. Upgraded files would then diverge from fresh ones.",
+      "evidence": "The test asserts \"`sqlite_master` contains `idx_reservations_series`\" and nothing about the foreign key.",
+      "recommended_fix": "Assert `PRAGMA foreign_key_list(reservations)` includes `reservation_series` after the upgrade. Alternatively, assert that inserting a bogus `series_id` fails.",
+      "reported_by": [
+        "claude-test"
+      ],
+      "duplicate_count": 1,
+      "id": "F4",
+      "triage": "rejected",
+      "triage_note": "the ALTER statement is reviewed directly; schema-introspecting the FK adds test weight for little value",
+      "key": "plan.md#Test Strategy (`adds series_id to an existing database file`)|f8 asked for the fk to be asserted and the plan covers only the index nothing shows that the alter added column carries the references clause",
+      "triage_set_at": "2026-11-22T15:07:18Z"
+    },
+    {
+      "severity": "low",
+      "file": "plan.md#Test Strategy (`shows occurrences in the list…`, `returns seriesId null…`)",
+      "line": "n/a",
+      "category": "tests",
+      "problem": "Q4 requires a non-null `seriesId` on create, get, list and change responses. Only create and PATCH are asserted non-null. `GET /:id` and `GET /reservations` for series occurrences are checked for presence only.",
+      "impact": "If `toResponse` were bypassed on the list or get path for series rows, all tests would still pass.",
+      "evidence": "`shows occurrences in the list and in availability`: \"returns all of them\"; the `seriesId` assertions cover only one-offs (null) and PATCH.",
+      "recommended_fix": "In that test, assert `seriesId` equals the created id for every list item and for `GET /:id`.",
+      "reported_by": [
+        "claude-test"
+      ],
+      "duplicate_count": 1,
+      "id": "F5",
+      "triage": "accepted",
+      "triage_note": "cheap, valid test gaps for series scoping, touching ends and seriesId on every response",
+      "key": "plan.md#Test Strategy (`shows occurrences in the list…`, `returns seriesId null…`)|q4 requires a non null seriesid on create get list and change responses only create and patch are asserted non null get id and get reservations for series occurrences are checked for presence only",
+      "triage_set_at": "2026-11-22T15:07:17Z"
+    }
+  ],
+  "pre_existing": []
+}

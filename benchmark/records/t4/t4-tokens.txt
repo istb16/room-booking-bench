@@ -1,0 +1,23 @@
+  stage              meas.     input    output     total    billed      cost   tools  tool out
+  architect            3/3        14    29,622         -    86,132   $2.1324      16    53,616
+  architect_questions   1/1         8     4,543         -    26,107   $0.5371      17    29,933
+  design_review        6/6        44    17,453         -   175,793   $0.8523      41    92,226
+  implementer          3/3        66    31,610         -   125,487   $1.6058      61   130,161
+  review               8/8        36    14,654    70,176   237,192   $1.0964      23    85,860
+  review_fixer         1/1        30     8,381         -    40,028   $0.5232      24    45,991
+  ALL                22/22       198   106,263    70,176   690,739   $6.7473     182   437,787
+
+Per reviewer and tier:
+  architect:resumed    2/2         8    18,556         -    51,841   $1.3096       3    28,562
+  claude-general       2/2        18     5,535         -    63,218   $0.6139      13    42,490
+  claude-security      2/2         6     1,721         -    41,390   $0.1781       2     8,195
+  claude-test          2/2        12     7,398         -    62,408   $0.3044       8    35,175
+  codex-general        2/2         -         -    70,176    70,176         -       -         -
+  design:claude-general   2/2        18     6,307         -    65,485   $0.3203      22    39,737
+  design:claude-security   2/2        12     3,214         -    51,235   $0.2348       9    23,501
+  design:claude-test   2/2        14     7,932         -    59,073   $0.2972      10    28,988
+
+Prompt text this repo composed: 538,202 chars over 22 run(s). That is the part it can shorten.
+`tools` counts every tool call, whatever it was called. `tool out` is what those tools printed back -- not source read: `wc -l` returns 3 characters for a 200-line file and `cat` returns the file. How much of this repository a delegated run actually read is not knowable from here.
+2 of 22 run(s) reported no tool activity (Codex does not); the tool columns cover only the runs that did.
+2 of 22 run(s) reported tokens but no cost, so the cost column is a floor even where the token counts are not. Comparing providers on it understates the ones that price nothing.

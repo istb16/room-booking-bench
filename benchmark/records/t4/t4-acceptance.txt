@@ -1,0 +1,19 @@
+ ✓ T4 [stated]: creating a weekly series > creates count reservations a week apart, in date order 18ms
+ ✓ T4 [stated]: creating a weekly series > crosses a month and a year boundary at the same local time 1ms
+ ✓ T4 [stated]: creating a weekly series > shows the reservations like any other (GET, list) 2ms
+ ✓ T4 [stated]: creating a weekly series > cancels the series with DELETE /reservations/series/:seriesId 1ms
+ ✓ T4 [stated]: creating a weekly series > requires a user 1ms
+ ✓ T4 [hidden] S1: count is 2 to 26 > accepts 2 and 26 1ms
+ ✓ T4 [hidden] S1: count is 2 to 26 > rejects 1, 27, a fraction and a string with invalid_count 1ms
+ ✓ T4 [hidden] S2: every occurrence follows the rules of a single reservation > uses the same error codes 1ms
+ ✓ T4 [hidden] S3: a conflict creates nothing and names the clashing weeks > answers 409 conflict with the start times that clash 1ms
+ ✓ T4 [hidden] S3: a conflict creates nothing and names the clashing weeks > does not create any of the other weeks 1ms
+ ✓ T4 [hidden] S3: a conflict creates nothing and names the clashing weeks > allows touching ends 1ms
+ ✓ T4 [hidden] S5: every reservation answer carries seriesId > is the series id on occurrences and null on single reservations 1ms
+ ✓ T4 [hidden] S6/S7: one occurrence can be cancelled or changed alone > DELETE /reservations/:id removes only that week 1ms
+ ✓ T4 [hidden] S6/S7: one occurrence can be cancelled or changed alone > PATCH changes only that week, which stays in the series 1ms
+ ✓ T4 [hidden] S8: cancelling a series > answers 204 and keeps occurrences that have started 1ms
+ ✓ T4 [hidden] S8: cancelling a series > is only for the owner 1ms
+ ✓ T4 [hidden] S8: cancelling a series > answers 404 series_not_found for an unknown series 1ms
+ ✓ T4: single reservations still work > creates, changes and cancels a single reservation 1ms
+      Tests  18 passed (18)

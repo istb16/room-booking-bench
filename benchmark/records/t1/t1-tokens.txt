@@ -1,0 +1,22 @@
+  stage              meas.     input    output     total    billed      cost   tools  tool out
+  architect            3/3        12    26,295         -    65,993   $1.7127      13    31,354
+  design_review        6/6        34    23,099         -   131,631   $0.8485      32    67,264
+  implementer          2/2        36    24,102         -    89,085   $1.1069      33    78,791
+  review               4/4        10     6,882    22,987    93,342   $0.4687       6    15,152
+  review_fixer         1/1        12     2,724         -    15,678   $0.1787       9    18,256
+  ALL                16/16       104    83,102    22,987   395,729   $4.3155      93   210,817
+
+Per reviewer and tier:
+  architect:resumed    2/2         8    17,706         -    41,762   $1.1164       2    13,818
+  claude-general       1/1         6     2,907         -    29,234   $0.2795       6    15,152
+  claude-security      1/1         2       793         -    19,367   $0.0826       0         0
+  claude-test          1/1         2     3,182         -    21,754   $0.1065       0         0
+  codex-general        1/1         -         -    22,987    22,987         -       -         -
+  design:claude-general   2/2        12    10,163         -    48,659   $0.4255      14    26,747
+  design:claude-security   2/2        10     3,489         -    35,081   $0.1670       7    16,255
+  design:claude-test   2/2        12     9,447         -    47,891   $0.2560      11    24,262
+
+Prompt text this repo composed: 275,269 chars over 16 run(s). That is the part it can shorten.
+`tools` counts every tool call, whatever it was called. `tool out` is what those tools printed back -- not source read: `wc -l` returns 3 characters for a 200-line file and `cat` returns the file. How much of this repository a delegated run actually read is not knowable from here.
+1 of 16 run(s) reported no tool activity (Codex does not); the tool columns cover only the runs that did.
+1 of 16 run(s) reported tokens but no cost, so the cost column is a floor even where the token counts are not. Comparing providers on it understates the ones that price nothing.

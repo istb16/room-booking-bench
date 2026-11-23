@@ -1,0 +1,29 @@
+Workflow:
+  architect      OK
+  design_approval APPROVED
+  implementer    OK
+  test           OK
+  review         OK
+  review_fixer   OK
+  reviews        1/1 ok
+
+Models:
+  Orchestrator   claude / sonnet / latest
+  Architect      claude / fable / latest
+  Implementer    claude / opus / latest
+  Review Fixer   claude / opus / latest
+Review:
+  claude-general claude / opus
+
+Optimization:
+  panel          1 round(s) cut to one reviewer -- one opinion, not an independent second
+  detail         dev-orchestra optimization report
+
+Tokens:
+  architect      20,067 billed
+  implementer    26,123 billed
+  review         19,549 billed
+  review_fixer   8,862 billed
+  total          74,601 billed over 4 run(s) -- $1.1067
+
+Resume:  in a new session, continue workflow 1c3463b5aeb1: pass --workflow 1c3463b5aeb1 to every command (or set DEV_ORCHESTRA_WORKFLOW=1c3463b5aeb1)

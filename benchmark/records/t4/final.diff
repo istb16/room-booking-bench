@@ -1,0 +1,1019 @@
+diff --git a/README.md b/README.md
+index bc44bba..14a4595 100644
+--- a/README.md
++++ b/README.md
+@@ -13,13 +13,15 @@ npm test
+ npm run typecheck
+ ```
+ 
++An existing database file is upgraded on startup; reservations made before recurring reservations existed become one-offs.
++
+ ## API
+ 
+ Every request names its user in the `X-User-Id` header (lowercase letters, digits, `_` and `-`, up to 32 characters). Authentication itself is done by the gateway in front, so the API trusts the header. Without it the API answers `401`.
+ 
+ Times are ISO 8601 date-times with an offset. The building is in Japan, so responses use `+09:00`, and a "day" is a calendar day in Japan.
+ 
+-Errors are JSON: `{ "error": { "code": "conflict", "message": "..." } }`.
++Errors are JSON: `{ "error": { "code": "conflict", "message": "..." } }`. An error may carry extra fields, such as `conflicts`.
+ 
+ | Method | Path | Description |
+ | --- | --- | --- |
+@@ -30,6 +32,8 @@ Errors are JSON: `{ "error": { "code": "conflict", "message": "..." } }`.
+ | `POST` | `/reservations` | Make a reservation |
+ | `PATCH` | `/reservations/:id` | Change a reservation |
+ | `DELETE` | `/reservations/:id` | Cancel a reservation |
++| `POST` | `/reservations/recurring` | Make a weekly recurring reservation |
++| `DELETE` | `/reservations/series/:seriesId` | Cancel the occurrences of a series that have not started |
+ 
+ ### Reservation rules
+ 
+@@ -45,9 +49,40 @@ Only the owner can change or cancel a reservation (`403 forbidden`), and only be
+ 
+ `PATCH /reservations/:id` takes any of `roomId`, `title`, `startAt` and `endAt` (at least one, `400 empty_update` otherwise). Fields that are not sent keep their values, and the result must follow the same rules as a new reservation. The reservation itself does not count as a conflict.
+ 
++Every reservation response has `seriesId`: the id of the series it belongs to, or `null` for a one-off reservation.
++
++### Recurring reservations
++
++`POST /reservations/recurring` takes `{ "roomId", "title", "startAt", "endAt", "count" }` and books `count` weekly occurrences. The first occurrence is `startAt`–`endAt`, and each later one is 7 days after the previous one.
++
++- `count` is an integer from 2 to 26 (`400 invalid_count` otherwise)
++- The other fields follow the same rules as `POST /reservations`
++- Every occurrence must end by 9999-12-31 Japan time (`400 invalid_time` otherwise)
++- It is all-or-nothing: if any occurrence overlaps another reservation of the same room, nothing is created and the API answers `409 conflict`, listing the start times of the conflicting occurrences in date order:
++
++```json
++{ "error": { "code": "conflict", "message": "...", "conflicts": ["2026-12-24T10:00:00+09:00"] } }
++```
++
++On success it answers `201` with the series id and the reservations in date order:
++
++```json
++{
++  "seriesId": 3,
++  "reservations": [
++    { "id": 11, "roomId": 1, "title": "Weekly sync", "startAt": "2026-12-17T10:00:00+09:00", "endAt": "2026-12-17T11:00:00+09:00", "owner": "alice", "seriesId": 3 },
++    { "id": 12, "roomId": 1, "title": "Weekly sync", "startAt": "2026-12-24T10:00:00+09:00", "endAt": "2026-12-24T11:00:00+09:00", "owner": "alice", "seriesId": 3 }
++  ]
++}
++```
++
++`DELETE /reservations/series/:seriesId` cancels the occurrences of the series that have not started yet. Occurrences that have started or ended are kept. It answers `204` even when nothing is left to cancel. An unknown series is `404 series_not_found`, and only the user who made the series can cancel it (`403 forbidden`).
++
++Each occurrence is an ordinary reservation: it can be changed with `PATCH /reservations/:id` or cancelled with `DELETE /reservations/:id` on its own, and the other occurrences stay. A changed occurrence keeps its `seriesId`.
++
+ ### Availability
+ 
+-`GET /rooms/:id/availability?date=2026-12-03` returns the reservations of that room on that day (`busy`, cut to the day) and the gaps between them (`free`), covering the whole day from 00:00 to 24:00.
++`GET /rooms/:id/availability?date=2026-12-03` returns the reservations of that room on that day (`busy`, cut to the day) and the gaps between them (`free`), covering the whole day from 00:00 to 24:00. A reservation that crosses midnight appears on both days.
+ 
+ ```json
+ {
+diff --git a/src/app.ts b/src/app.ts
+index bd4e9fc..2621a21 100644
+--- a/src/app.ts
++++ b/src/app.ts
+@@ -15,7 +15,9 @@ export function createApp({ db, now = () => new Date() }: AppOptions) {
+   const app = new Hono<Env>();
+ 
+   app.onError((err, c) => {
+-    if (err instanceof HttpError) return c.json({ error: { code: err.code, message: err.message } }, err.status);
++    if (err instanceof HttpError) {
++      return c.json({ error: { ...err.details, code: err.code, message: err.message } }, err.status);
++    }
+     console.error(err);
+     return c.json({ error: { code: 'internal', message: 'Internal server error' } }, 500);
+   });
+diff --git a/src/db.ts b/src/db.ts
+index 1ec5880..18b90cb 100644
+--- a/src/db.ts
++++ b/src/db.ts
+@@ -12,6 +12,11 @@ export function openDb(path = ':memory:'): Db {
+       name TEXT NOT NULL UNIQUE,
+       capacity INTEGER NOT NULL
+     );
++    CREATE TABLE IF NOT EXISTS reservation_series (
++      id INTEGER PRIMARY KEY AUTOINCREMENT,
++      user_id TEXT NOT NULL,
++      created_at TEXT NOT NULL
++    );
+     CREATE TABLE IF NOT EXISTS reservations (
+       id INTEGER PRIMARY KEY AUTOINCREMENT,
+       room_id INTEGER NOT NULL REFERENCES rooms(id),
+@@ -19,10 +24,17 @@ export function openDb(path = ':memory:'): Db {
+       title TEXT NOT NULL,
+       start_at TEXT NOT NULL,
+       end_at TEXT NOT NULL,
+-      created_at TEXT NOT NULL
++      created_at TEXT NOT NULL,
++      series_id INTEGER REFERENCES reservation_series(id)
+     );
+     CREATE INDEX IF NOT EXISTS idx_reservations_room_start ON reservations (room_id, start_at);
+   `);
++  // Database files created before recurring reservations lack series_id; their rows become one-offs.
++  const columns = db.prepare('PRAGMA table_info(reservations)').all() as unknown as { name: string }[];
++  if (!columns.some((column) => column.name === 'series_id')) {
++    db.exec('ALTER TABLE reservations ADD COLUMN series_id INTEGER REFERENCES reservation_series(id)');
++  }
++  db.exec('CREATE INDEX IF NOT EXISTS idx_reservations_series ON reservations (series_id)');
+   return db;
+ }
+ 
+diff --git a/src/lib/errors.ts b/src/lib/errors.ts
+index 070e904..ea2d207 100644
+--- a/src/lib/errors.ts
++++ b/src/lib/errors.ts
+@@ -1,13 +1,18 @@
+ import type { ContentfulStatusCode } from 'hono/utils/http-status';
+ 
+-/** An error that becomes a JSON error response: `{ "error": { "code", "message" } }`. */
++/**
++ * An error that becomes a JSON error response: `{ "error": { "code", "message" } }`.
++ * `details` adds extra fields to `error`; they never replace `code` or `message`.
++ */
+ export class HttpError extends Error {
+   readonly status: ContentfulStatusCode;
+   readonly code: string;
++  readonly details?: Record<string, unknown>;
+ 
+-  constructor(status: ContentfulStatusCode, code: string, message: string) {
++  constructor(status: ContentfulStatusCode, code: string, message: string, details?: Record<string, unknown>) {
+     super(message);
+     this.status = status;
+     this.code = code;
++    this.details = details;
+   }
+ }
+diff --git a/src/lib/time.ts b/src/lib/time.ts
+index 5cbedbb..6be430f 100644
+--- a/src/lib/time.ts
++++ b/src/lib/time.ts
+@@ -23,7 +23,7 @@ export function isValidDate(value: unknown): value is string {
+ 
+ /** Start (inclusive) and end (exclusive) of the calendar day `date` (`YYYY-MM-DD`). */
+ export function dayRange(date: string): { from: Date; to: Date } {
+-  const from = new Date(`${date}T00:00:00Z`);
++  const from = new Date(`${date}T00:00:00${OFFSET_LABEL}`);
+   const to = new Date(from.getTime() + DAY_MS);
+   return { from, to };
+ }
+diff --git a/src/repositories/reservations.ts b/src/repositories/reservations.ts
+index 436d804..d59078b 100644
+--- a/src/repositories/reservations.ts
++++ b/src/repositories/reservations.ts
+@@ -10,11 +10,13 @@ export interface ReservationRow {
+   /** UTC, `toISOString()` form */
+   end_at: string;
+   created_at: string;
++  /** null for a one-off reservation */
++  series_id: number | null;
+ }
+ 
+-/** Reservations of a room that fall within [from, to), oldest first. */
++/** Reservations of a room that overlap [from, to), oldest first. */
+ export function findForRoomBetween(db: Db, roomId: number, from: Date, to: Date): ReservationRow[] {
+   return db
+-    .prepare('SELECT * FROM reservations WHERE room_id = ? AND start_at >= ? AND start_at < ? ORDER BY start_at')
+-    .all(roomId, from.toISOString(), to.toISOString()) as unknown as ReservationRow[];
++    .prepare('SELECT * FROM reservations WHERE room_id = ? AND start_at < ? AND end_at > ? ORDER BY start_at')
++    .all(roomId, to.toISOString(), from.toISOString()) as unknown as ReservationRow[];
+ }
+diff --git a/src/routes/reservations.ts b/src/routes/reservations.ts
+index 09540f7..b4dd934 100644
+--- a/src/routes/reservations.ts
++++ b/src/routes/reservations.ts
+@@ -1,12 +1,16 @@
+-import { Hono } from 'hono';
++import { Hono, type Context } from 'hono';
+ import type { Env } from '../auth.ts';
+ import type { Db } from '../db.ts';
+ import { HttpError } from '../lib/errors.ts';
+-import { formatLocal, isQuarterHour, parseInstant } from '../lib/time.ts';
++import { DAY_MS, TIME_ZONE_OFFSET_MINUTES, formatLocal, isQuarterHour, parseInstant } from '../lib/time.ts';
+ import type { ReservationRow } from '../repositories/reservations.ts';
+ 
+ const MAX_TITLE_LENGTH = 100;
+ const MAX_DURATION_MS = 8 * 60 * 60 * 1000;
++const MIN_SERIES_COUNT = 2;
++const MAX_SERIES_COUNT = 26;
++/** 9999-12-31T23:59:59.999 as a local wall-clock time; anything later has a five-digit year. */
++const LAST_LOCAL_MS = Date.UTC(9999, 11, 31, 23, 59, 59, 999);
+ 
+ function toResponse(row: ReservationRow) {
+   return {
+@@ -16,9 +20,23 @@ function toResponse(row: ReservationRow) {
+     startAt: formatLocal(new Date(row.start_at)),
+     endAt: formatLocal(new Date(row.end_at)),
+     owner: row.user_id,
++    seriesId: row.series_id,
+   };
+ }
+ 
++async function readJsonObject(c: Context<Env>): Promise<Record<string, unknown>> {
++  let body: Record<string, unknown>;
++  try {
++    body = await c.req.json();
++  } catch {
++    throw new HttpError(400, 'invalid_json', 'Request body must be JSON');
++  }
++  if (typeof body !== 'object' || body === null || Array.isArray(body)) {
++    throw new HttpError(400, 'invalid_json', 'Request body must be a JSON object');
++  }
++  return body;
++}
++
+ export function reservationRoutes(db: Db, now: () => Date) {
+   const app = new Hono<Env>();
+ 
+@@ -30,6 +48,89 @@ export function reservationRoutes(db: Db, now: () => Date) {
+     return c.json({ reservations: rows.map(toResponse) });
+   });
+ 
++  // Book `count` weekly occurrences of the same slot. All or nothing: any overlap creates none.
++  app.post('/recurring', async (c) => {
++    const userId = c.get('userId');
++    const body = await readJsonObject(c);
++    const { roomId, title, startAt, endAt } = validateNew(body);
++
++    const count = body.count;
++    if (
++      typeof count !== 'number' ||
++      !Number.isInteger(count) ||
++      count < MIN_SERIES_COUNT ||
++      count > MAX_SERIES_COUNT
++    ) {
++      throw new HttpError(
++        400,
++        'invalid_count',
++        `count must be an integer from ${MIN_SERIES_COUNT} to ${MAX_SERIES_COUNT}`,
++      );
++    }
++
++    // Later occurrences are the first shifted by whole weeks, so only the overlap check is needed for each.
++    const occurrences = Array.from({ length: count }, (_, i) => ({
++      startAt: new Date(startAt.getTime() + i * 7 * DAY_MS),
++      endAt: new Date(endAt.getTime() + i * 7 * DAY_MS),
++    }));
++    // Times are stored and compared as four-digit-year strings, so the series must end by 9999-12-31 Japan time.
++    if (occurrences[count - 1].endAt.getTime() + TIME_ZONE_OFFSET_MINUTES * 60 * 1000 > LAST_LOCAL_MS) {
++      throw new HttpError(400, 'invalid_time', 'Every occurrence must end by 9999-12-31 Japan time');
++    }
++
++    let seriesId: number;
++    db.exec('BEGIN IMMEDIATE');
++    try {
++      const overlap = db.prepare('SELECT id FROM reservations WHERE room_id = ? AND start_at < ? AND end_at > ? LIMIT 1');
++      const conflicts = occurrences
++        .filter((o) => overlap.get(roomId, o.endAt.toISOString(), o.startAt.toISOString()))
++        .map((o) => formatLocal(o.startAt));
++      if (conflicts.length > 0) {
++        throw new HttpError(409, 'conflict', 'The room is already reserved at some of those times', { conflicts });
++      }
++
++      const createdAt = now().toISOString();
++      const series = db
++        .prepare('INSERT INTO reservation_series (user_id, created_at) VALUES (?, ?)')
++        .run(userId, createdAt);
++      seriesId = Number(series.lastInsertRowid);
++      const insert = db.prepare(
++        'INSERT INTO reservations (room_id, user_id, title, start_at, end_at, created_at, series_id) VALUES (?, ?, ?, ?, ?, ?, ?)',
++      );
++      for (const o of occurrences) {
++        insert.run(roomId, userId, title, o.startAt.toISOString(), o.endAt.toISOString(), createdAt, seriesId);
++      }
++      db.exec('COMMIT');
++    } catch (err) {
++      db.exec('ROLLBACK');
++      throw err;
++    }
++
++    const rows = db
++      .prepare('SELECT * FROM reservations WHERE series_id = ? ORDER BY start_at')
++      .all(seriesId) as unknown as ReservationRow[];
++    return c.json({ seriesId, reservations: rows.map(toResponse) }, 201);
++  });
++
++  // Cancel the occurrences of a series that have not started yet. Started and ended ones are kept.
++  app.delete('/series/:seriesId', (c) => {
++    const param = c.req.param('seriesId');
++    const id = Number(param);
++    // Only the canonical decimal form of a positive integer names a series, so each series has one URL.
++    if (!(Number.isSafeInteger(id) && id > 0 && String(id) === param)) {
++      throw new HttpError(404, 'series_not_found', 'Series not found');
++    }
++    const series = db.prepare('SELECT user_id FROM reservation_series WHERE id = ?').get(id) as
++      | { user_id: string }
++      | undefined;
++    if (!series) throw new HttpError(404, 'series_not_found', 'Series not found');
++    if (series.user_id !== c.get('userId')) {
++      throw new HttpError(403, 'forbidden', 'Only the owner can cancel a series');
++    }
++    db.prepare('DELETE FROM reservations WHERE series_id = ? AND start_at > ?').run(id, now().toISOString());
++    return c.body(null, 204);
++  });
++
+   app.get('/:id', (c) => {
+     const row = db.prepare('SELECT * FROM reservations WHERE id = ?').get(Number(c.req.param('id'))) as
+       | ReservationRow
+@@ -38,18 +139,8 @@ export function reservationRoutes(db: Db, now: () => Date) {
+     return c.json(toResponse(row));
+   });
+ 
+-  app.post('/', async (c) => {
+-    const userId = c.get('userId');
+-    let body: Record<string, unknown>;
+-    try {
+-      body = await c.req.json();
+-    } catch {
+-      throw new HttpError(400, 'invalid_json', 'Request body must be JSON');
+-    }
+-    if (typeof body !== 'object' || body === null || Array.isArray(body)) {
+-      throw new HttpError(400, 'invalid_json', 'Request body must be a JSON object');
+-    }
+-
++  /** Checks the fields of a new reservation; the order and codes are those of `POST /`. */
++  function validateNew(body: Record<string, unknown>) {
+     const roomId = body.roomId;
+     if (typeof roomId !== 'number' || !Number.isInteger(roomId)) {
+       throw new HttpError(400, 'invalid_room_id', 'roomId must be an integer');
+@@ -76,6 +167,13 @@ export function reservationRoutes(db: Db, now: () => Date) {
+       throw new HttpError(400, 'too_long', 'A reservation can be at most 8 hours');
+     }
+     if (startAt <= now()) throw new HttpError(400, 'in_the_past', 'startAt must be in the future');
++    return { roomId, title, startAt, endAt };
++  }
++
++  app.post('/', async (c) => {
++    const userId = c.get('userId');
++    const body = await readJsonObject(c);
++    const { roomId, title, startAt, endAt } = validateNew(body);
+ 
+     // Another reservation of the room overlaps [startAt, endAt). Touching ends are fine.
+     const conflict = db
+diff --git a/tests/db.test.ts b/tests/db.test.ts
+new file mode 100644
+index 0000000..0cb077d
+--- /dev/null
++++ b/tests/db.test.ts
+@@ -0,0 +1,115 @@
++import { mkdtempSync, rmSync } from 'node:fs';
++import { tmpdir } from 'node:os';
++import { join } from 'node:path';
++import { DatabaseSync } from 'node:sqlite';
++import { afterEach, beforeEach, describe, expect, it } from 'vitest';
++import { createApp } from '../src/app.ts';
++import { openDb, ROOMS, type Db } from '../src/db.ts';
++import { NOW } from './helpers.ts';
++
++let dir: string;
++let path: string;
++const opened: Db[] = [];
++
++/** Writes a database file with the schema from before recurring reservations, holding one future reservation. */
++function writeOldDatabase(): void {
++  const old = new DatabaseSync(path);
++  old.exec(`
++    CREATE TABLE rooms (
++      id INTEGER PRIMARY KEY,
++      name TEXT NOT NULL UNIQUE,
++      capacity INTEGER NOT NULL
++    );
++    CREATE TABLE reservations (
++      id INTEGER PRIMARY KEY AUTOINCREMENT,
++      room_id INTEGER NOT NULL REFERENCES rooms(id),
++      user_id TEXT NOT NULL,
++      title TEXT NOT NULL,
++      start_at TEXT NOT NULL,
++      end_at TEXT NOT NULL,
++      created_at TEXT NOT NULL
++    );
++    CREATE INDEX idx_reservations_room_start ON reservations (room_id, start_at);
++  `);
++  const insert = old.prepare('INSERT INTO rooms (id, name, capacity) VALUES (?, ?, ?)');
++  for (const room of ROOMS) insert.run(room.id, room.name, room.capacity);
++  old
++    .prepare(
++      'INSERT INTO reservations (room_id, user_id, title, start_at, end_at, created_at) VALUES (?, ?, ?, ?, ?, ?)',
++    )
++    .run(1, 'alice', 'Planning', '2026-12-10T01:00:00.000Z', '2026-12-10T02:00:00.000Z', NOW.toISOString());
++  old.close();
++}
++
++function open() {
++  const db = openDb(path);
++  opened.push(db);
++  const app = createApp({ db, now: () => NOW });
++
++  async function call(method: string, url: string, body?: unknown) {
++    const res = await app.request(url, {
++      method,
++      headers: { 'X-User-Id': 'alice', ...(body === undefined ? {} : { 'Content-Type': 'application/json' }) },
++      body: body === undefined ? undefined : JSON.stringify(body),
++    });
++    const text = await res.text();
++    return { status: res.status, body: text ? JSON.parse(text) : null };
++  }
++
++  return { db, call };
++}
++
++const weekly = {
++  roomId: 2,
++  title: 'Team sync',
++  startAt: '2026-12-17T10:00:00+09:00',
++  endAt: '2026-12-17T11:00:00+09:00',
++  count: 3,
++};
++
++beforeEach(() => {
++  dir = mkdtempSync(join(tmpdir(), 'room-booking-'));
++  path = join(dir, 'old.db');
++  writeOldDatabase();
++});
++
++afterEach(() => {
++  // Windows keeps an open database file locked, so close every handle before removing it.
++  for (const db of opened.splice(0)) db.close();
++  rmSync(dir, { recursive: true, force: true });
++});
++
++describe('openDb', () => {
++  it('adds series_id to an existing database file', async () => {
++    const { db, call } = open();
++    const res = await call('GET', '/reservations/1');
++    expect(res.status).toBe(200);
++    expect(res.body).toEqual({
++      id: 1,
++      roomId: 1,
++      title: 'Planning',
++      startAt: '2026-12-10T10:00:00+09:00',
++      endAt: '2026-12-10T11:00:00+09:00',
++      owner: 'alice',
++      seriesId: null,
++    });
++    const index = db
++      .prepare("SELECT name FROM sqlite_master WHERE type = 'index' AND name = 'idx_reservations_series'")
++      .get();
++    expect(index).toBeDefined();
++    expect((await call('POST', '/reservations/recurring', weekly)).status).toBe(201);
++  });
++
++  it('opens the same file twice', async () => {
++    const first = open();
++    const single = await first.call('GET', '/reservations/1');
++    const series = await first.call('POST', '/reservations/recurring', weekly);
++    expect(series.status).toBe(201);
++
++    const second = open();
++    expect((await second.call('GET', '/reservations/1')).body).toEqual(single.body);
++    for (const r of series.body.reservations) {
++      expect((await second.call('GET', `/reservations/${r.id}`)).body).toEqual(r);
++    }
++  });
++});
+diff --git a/tests/helpers.ts b/tests/helpers.ts
+index 4385e13..c9f5c3b 100644
+--- a/tests/helpers.ts
++++ b/tests/helpers.ts
+@@ -4,10 +4,10 @@ import { openDb, seedRooms } from '../src/db.ts';
+ /** The fixed "now" of the tests: 2026-12-01 09:00 in Tokyo. */
+ export const NOW = new Date('2026-12-01T09:00:00+09:00');
+ 
+-export function setup() {
++export function setup(now: () => Date = () => NOW) {
+   const db = openDb();
+   seedRooms(db);
+-  const app = createApp({ db, now: () => NOW });
++  const app = createApp({ db, now });
+ 
+   async function call(method: string, path: string, options: { user?: string; body?: unknown } = {}) {
+     const headers: Record<string, string> = {};
+diff --git a/tests/recurring.test.ts b/tests/recurring.test.ts
+new file mode 100644
+index 0000000..a8b1337
+--- /dev/null
++++ b/tests/recurring.test.ts
+@@ -0,0 +1,423 @@
++import { describe, expect, it } from 'vitest';
++import { NOW, setup } from './helpers.ts';
++
++// Four Thursdays: 2026-12-17, 12-24, 12-31 and 2027-01-07, 10:00 to 11:00.
++const weekly = {
++  roomId: 1,
++  title: 'Team sync',
++  startAt: '2026-12-17T10:00:00+09:00',
++  endAt: '2026-12-17T11:00:00+09:00',
++  count: 4,
++};
++
++/** A clock the test can move after creating a series. */
++function clock() {
++  let current = NOW;
++  return {
++    now: () => current,
++    set: (value: string) => {
++      current = new Date(value);
++    },
++  };
++}
++
++describe('POST /reservations/recurring', () => {
++  it('creates weekly occurrences', async () => {
++    const { call } = setup();
++    const res = await call('POST', '/reservations/recurring', { user: 'alice', body: weekly });
++    expect(res.status).toBe(201);
++    expect(res.body.seriesId).toEqual(expect.any(Number));
++    const occurrence = (date: string) => ({
++      id: expect.any(Number),
++      roomId: 1,
++      title: 'Team sync',
++      startAt: `${date}T10:00:00+09:00`,
++      endAt: `${date}T11:00:00+09:00`,
++      owner: 'alice',
++      seriesId: res.body.seriesId,
++    });
++    expect(res.body.reservations).toEqual([
++      occurrence('2026-12-17'),
++      occurrence('2026-12-24'),
++      occurrence('2026-12-31'),
++      occurrence('2027-01-07'),
++    ]);
++  });
++
++  it('creates nothing when one week conflicts', async () => {
++    const { call } = setup();
++    await call('POST', '/reservations', {
++      user: 'bob',
++      body: { roomId: 1, title: 'Bob', startAt: '2026-12-17T10:30:00+09:00', endAt: '2026-12-17T11:30:00+09:00' },
++    });
++    const res = await call('POST', '/reservations/recurring', { user: 'alice', body: weekly });
++    expect(res.status).toBe(409);
++    expect(res.body.error.code).toBe('conflict');
++    expect(res.body.error.conflicts).toEqual(['2026-12-17T10:00:00+09:00']);
++    const list = await call('GET', '/reservations', { user: 'alice' });
++    expect(list.body.reservations).toEqual([]);
++  });
++
++  it('creates nothing when only the last week conflicts', async () => {
++    const { db, call } = setup();
++    await call('POST', '/reservations', {
++      user: 'bob',
++      body: { roomId: 1, title: 'Bob', startAt: '2027-01-07T10:00:00+09:00', endAt: '2027-01-07T11:00:00+09:00' },
++    });
++    const counts = () => ({
++      reservations: db.prepare('SELECT COUNT(*) AS n FROM reservations').get(),
++      series: db.prepare('SELECT COUNT(*) AS n FROM reservation_series').get(),
++    });
++    const before = counts();
++    const res = await call('POST', '/reservations/recurring', { user: 'alice', body: weekly });
++    expect(res.status).toBe(409);
++    expect(res.body.error.conflicts).toEqual(['2027-01-07T10:00:00+09:00']);
++    expect(counts()).toEqual(before);
++
++    const retry = await call('POST', '/reservations/recurring', { user: 'alice', body: { ...weekly, count: 3 } });
++    expect(retry.status).toBe(201);
++    expect(retry.body.reservations).toHaveLength(3);
++  });
++
++  it('lists every conflicting week in date order', async () => {
++    const { call } = setup();
++    await call('POST', '/reservations', {
++      user: 'bob',
++      body: { roomId: 1, title: 'Bob', startAt: '2026-12-31T10:45:00+09:00', endAt: '2026-12-31T11:15:00+09:00' },
++    });
++    await call('POST', '/reservations', {
++      user: 'bob',
++      body: { roomId: 1, title: 'Bob', startAt: '2026-12-24T09:30:00+09:00', endAt: '2026-12-24T10:30:00+09:00' },
++    });
++    const res = await call('POST', '/reservations/recurring', { user: 'alice', body: weekly });
++    expect(res.status).toBe(409);
++    expect(res.body.error).toEqual({
++      code: 'conflict',
++      message: expect.any(String),
++      conflicts: ['2026-12-24T10:00:00+09:00', '2026-12-31T10:00:00+09:00'],
++    });
++  });
++
++  it('allows touching and other-room reservations', async () => {
++    const { call } = setup();
++    const others = [
++      { roomId: 1, title: 'Before', startAt: '2026-12-24T09:00:00+09:00', endAt: '2026-12-24T10:00:00+09:00' },
++      { roomId: 1, title: 'After', startAt: '2026-12-31T11:00:00+09:00', endAt: '2026-12-31T12:00:00+09:00' },
++      { roomId: 2, title: 'Other room', startAt: '2026-12-17T10:00:00+09:00', endAt: '2026-12-17T11:00:00+09:00' },
++    ];
++    for (const body of others) {
++      expect((await call('POST', '/reservations', { user: 'bob', body })).status).toBe(201);
++    }
++    const res = await call('POST', '/reservations/recurring', { user: 'alice', body: weekly });
++    expect(res.status).toBe(201);
++    expect(res.body.reservations).toHaveLength(4);
++  });
++
++  it('rejects a count outside 2 to 26', async () => {
++    const { call } = setup();
++    for (const count of [1, 27, 2.5, '3', undefined, null, 0]) {
++      const res = await call('POST', '/reservations/recurring', { user: 'alice', body: { ...weekly, count } });
++      expect(res.status, String(count)).toBe(400);
++      expect(res.body.error.code, String(count)).toBe('invalid_count');
++    }
++  });
++
++  it('accepts the largest count of 26', async () => {
++    const { call } = setup();
++    const res = await call('POST', '/reservations/recurring', { user: 'alice', body: { ...weekly, count: 26 } });
++    expect(res.status).toBe(201);
++    const starts = res.body.reservations.map((r: { startAt: string }) => r.startAt);
++    expect(starts).toHaveLength(26);
++    expect(starts[0]).toBe('2026-12-17T10:00:00+09:00');
++    expect(starts[25]).toBe('2027-06-10T10:00:00+09:00');
++    expect([...starts].sort()).toEqual(starts);
++  });
++
++  it('rejects a body that is not a JSON object', async () => {
++    const { app, call } = setup();
++    const raw = await app.request('/reservations/recurring', {
++      method: 'POST',
++      headers: { 'X-User-Id': 'alice', 'Content-Type': 'application/json' },
++      body: '{not json',
++    });
++    expect(raw.status).toBe(400);
++    expect((await raw.json()).error.code).toBe('invalid_json');
++    for (const body of [[], null, 'text']) {
++      const res = await call('POST', '/reservations/recurring', { user: 'alice', body });
++      expect(res.status, JSON.stringify(body)).toBe(400);
++      expect(res.body.error.code, JSON.stringify(body)).toBe('invalid_json');
++    }
++  });
++
++  it('rejects a missing roomId or startAt', async () => {
++    const { call } = setup();
++    const { roomId: _r, ...noRoom } = weekly;
++    const { startAt: _s, ...noStart } = weekly;
++    const missingRoom = await call('POST', '/reservations/recurring', { user: 'alice', body: noRoom });
++    expect(missingRoom.status).toBe(400);
++    expect(missingRoom.body.error.code).toBe('invalid_room_id');
++    const missingStart = await call('POST', '/reservations/recurring', { user: 'alice', body: noStart });
++    expect(missingStart.status).toBe(400);
++    expect(missingStart.body.error.code).toBe('invalid_time');
++  });
++
++  it('rejects a series that would end after 9999-12-31 Japan time', async () => {
++    const { db, call } = setup();
++    const res = await call('POST', '/reservations/recurring', {
++      user: 'alice',
++      body: { ...weekly, startAt: '9999-12-30T10:00:00+09:00', endAt: '9999-12-30T11:00:00+09:00', count: 2 },
++    });
++    expect(res.status).toBe(400);
++    expect(res.body.error.code).toBe('invalid_time');
++    expect(db.prepare('SELECT COUNT(*) AS n FROM reservations').get()).toEqual({ n: 0 });
++    expect(db.prepare('SELECT COUNT(*) AS n FROM reservation_series').get()).toEqual({ n: 0 });
++
++    // 9999-12-31T23:00 to 24:00 Japan time would end at 10000-01-01T00:00 local.
++    const midnight = await call('POST', '/reservations/recurring', {
++      user: 'alice',
++      body: { ...weekly, startAt: '9999-12-24T23:00:00+09:00', endAt: '9999-12-25T00:00:00+09:00', count: 2 },
++    });
++    expect(midnight.status).toBe(400);
++    expect(midnight.body.error.code).toBe('invalid_time');
++
++    const last = await call('POST', '/reservations/recurring', {
++      user: 'alice',
++      body: { ...weekly, startAt: '9999-12-24T22:45:00+09:00', endAt: '9999-12-24T23:45:00+09:00', count: 2 },
++    });
++    expect(last.status).toBe(201);
++    expect(last.body.reservations.map((r: { endAt: string }) => r.endAt)).toEqual([
++      '9999-12-24T23:45:00+09:00',
++      '9999-12-31T23:45:00+09:00',
++    ]);
++  });
++
++  it('rolls back the series when an insert fails partway through', async () => {
++    const { db, call } = setup();
++    // Fail on the third occurrence, after the series row and two reservations were written.
++    db.exec(`CREATE TRIGGER fail_third BEFORE INSERT ON reservations
++      WHEN NEW.start_at >= '2026-12-31' BEGIN SELECT RAISE(ABORT, 'forced failure'); END`);
++    const counts = () => ({
++      reservations: db.prepare('SELECT COUNT(*) AS n FROM reservations').get(),
++      series: db.prepare('SELECT COUNT(*) AS n FROM reservation_series').get(),
++    });
++    const before = counts();
++    const res = await call('POST', '/reservations/recurring', { user: 'alice', body: weekly });
++    expect(res.status).toBe(500);
++    expect(counts()).toEqual(before);
++
++    db.exec('DROP TRIGGER fail_third');
++    const retry = await call('POST', '/reservations/recurring', { user: 'alice', body: weekly });
++    expect(retry.status).toBe(201);
++    expect(retry.body.reservations).toHaveLength(4);
++  });
++
++  it('applies the single-reservation rules', async () => {
++    const { call } = setup();
++    const cases = [
++      { body: { roomId: 99 }, status: 404, code: 'room_not_found' },
++      { body: { title: '' }, status: 400, code: 'invalid_title' },
++      { body: { startAt: '2026-12-17T10:07:00+09:00' }, status: 400, code: 'invalid_time' },
++      { body: { endAt: '2026-12-17T19:00:00+09:00' }, status: 400, code: 'too_long' },
++      {
++        body: { startAt: '2026-11-30T10:00:00+09:00', endAt: '2026-11-30T11:00:00+09:00' },
++        status: 400,
++        code: 'in_the_past',
++      },
++    ];
++    for (const { body, status, code } of cases) {
++      const res = await call('POST', '/reservations/recurring', { user: 'alice', body: { ...weekly, ...body } });
++      expect(res.status).toBe(status);
++      expect(res.body.error.code).toBe(code);
++    }
++  });
++
++  it('checks the shared fields before count', async () => {
++    const { call } = setup();
++    const past = { startAt: '2026-11-30T10:00:00+09:00', endAt: '2026-11-30T11:00:00+09:00' };
++    const cases = [
++      { body: { ...weekly, title: '', count: 1 }, code: 'invalid_title' },
++      { body: { ...weekly, ...past, count: 1 }, code: 'in_the_past' },
++      { body: { ...weekly, ...past, count: undefined }, code: 'in_the_past' },
++    ];
++    for (const { body, code } of cases) {
++      const res = await call('POST', '/reservations/recurring', { user: 'alice', body });
++      expect(res.body.error.code).toBe(code);
++    }
++  });
++
++  it('requires a user', async () => {
++    const { call } = setup();
++    expect((await call('POST', '/reservations/recurring', { body: weekly })).status).toBe(401);
++    expect((await call('DELETE', '/reservations/series/1')).status).toBe(401);
++  });
++
++  it('shows occurrences in the list and in availability', async () => {
++    const { call } = setup();
++    const created = await call('POST', '/reservations/recurring', { user: 'alice', body: weekly });
++    const { seriesId, reservations } = created.body;
++
++    const list = await call('GET', '/reservations', { user: 'alice' });
++    expect(list.body.reservations).toEqual(reservations);
++    for (const item of list.body.reservations) expect(item.seriesId).toBe(seriesId);
++
++    const got = await call('GET', `/reservations/${reservations[1].id}`, { user: 'alice' });
++    expect(got.status).toBe(200);
++    expect(got.body.seriesId).toBe(seriesId);
++
++    const availability = await call('GET', '/rooms/1/availability?date=2026-12-31', { user: 'bob' });
++    expect(availability.body.busy).toEqual([
++      expect.objectContaining({ title: 'Team sync', startAt: '2026-12-31T10:00:00+09:00', endAt: '2026-12-31T11:00:00+09:00' }),
++    ]);
++  });
++
++  it('shows an early-morning occurrence on its own day', async () => {
++    const { call } = setup();
++    const created = await call('POST', '/reservations/recurring', {
++      user: 'alice',
++      body: { roomId: 2, title: 'Early', startAt: '2026-12-03T08:00:00+09:00', endAt: '2026-12-03T08:30:00+09:00', count: 2 },
++    });
++    expect(created.status).toBe(201);
++    const own = await call('GET', '/rooms/2/availability?date=2026-12-10', { user: 'bob' });
++    expect(own.body.busy).toEqual([
++      expect.objectContaining({ title: 'Early', startAt: '2026-12-10T08:00:00+09:00', endAt: '2026-12-10T08:30:00+09:00' }),
++    ]);
++    const previous = await call('GET', '/rooms/2/availability?date=2026-12-09', { user: 'bob' });
++    expect(previous.body.busy).toEqual([]);
++  });
++});
++
++describe('DELETE /reservations/series/:seriesId', () => {
++  it('cancels a whole series', async () => {
++    const { call } = setup();
++    const series = await call('POST', '/reservations/recurring', { user: 'alice', body: weekly });
++    const other = await call('POST', '/reservations/recurring', { user: 'alice', body: { ...weekly, roomId: 2, count: 2 } });
++    const oneOff = await call('POST', '/reservations', {
++      user: 'alice',
++      body: { roomId: 3, title: 'One-off', startAt: '2026-12-17T10:00:00+09:00', endAt: '2026-12-17T11:00:00+09:00' },
++    });
++    const bob = await call('POST', '/reservations', {
++      user: 'bob',
++      body: { roomId: 1, title: 'Bob', startAt: '2026-12-18T10:00:00+09:00', endAt: '2026-12-18T11:00:00+09:00' },
++    });
++
++    const res = await call('DELETE', `/reservations/series/${series.body.seriesId}`, { user: 'alice' });
++    expect(res.status).toBe(204);
++    for (const r of series.body.reservations) {
++      expect((await call('GET', `/reservations/${r.id}`, { user: 'alice' })).status).toBe(404);
++    }
++    const kept = [...other.body.reservations.map((r: { id: number }) => r.id), oneOff.body.id, bob.body.id];
++    for (const id of kept) {
++      expect((await call('GET', `/reservations/${id}`, { user: 'alice' })).status).toBe(200);
++    }
++  });
++
++  it('keeps an occurrence that starts exactly now', async () => {
++    const time = clock();
++    const { call } = setup(time.now);
++    const created = await call('POST', '/reservations/recurring', { user: 'alice', body: { ...weekly, count: 3 } });
++    const [first, second, third] = created.body.reservations;
++    time.set('2026-12-24T10:00:00+09:00');
++
++    expect((await call('DELETE', `/reservations/series/${created.body.seriesId}`, { user: 'alice' })).status).toBe(204);
++    expect((await call('GET', `/reservations/${first.id}`, { user: 'alice' })).status).toBe(200);
++    expect((await call('GET', `/reservations/${second.id}`, { user: 'alice' })).status).toBe(200);
++    expect((await call('GET', `/reservations/${third.id}`, { user: 'alice' })).status).toBe(404);
++  });
++
++  it('keeps an occurrence that is in progress', async () => {
++    const time = clock();
++    const { call } = setup(time.now);
++    const created = await call('POST', '/reservations/recurring', { user: 'alice', body: { ...weekly, count: 3 } });
++    const [first, second, third] = created.body.reservations;
++    time.set('2026-12-17T10:30:00+09:00');
++
++    expect((await call('DELETE', `/reservations/series/${created.body.seriesId}`, { user: 'alice' })).status).toBe(204);
++    expect((await call('GET', `/reservations/${first.id}`, { user: 'alice' })).status).toBe(200);
++    expect((await call('GET', `/reservations/${second.id}`, { user: 'alice' })).status).toBe(404);
++    expect((await call('GET', `/reservations/${third.id}`, { user: 'alice' })).status).toBe(404);
++  });
++
++  it('returns 204 when nothing is left to cancel', async () => {
++    const time = clock();
++    const { call } = setup(time.now);
++    const cancelled = await call('POST', '/reservations/recurring', { user: 'alice', body: weekly });
++    const path = `/reservations/series/${cancelled.body.seriesId}`;
++    expect((await call('DELETE', path, { user: 'alice' })).status).toBe(204);
++    expect((await call('DELETE', path, { user: 'alice' })).status).toBe(204);
++
++    const finished = await call('POST', '/reservations/recurring', { user: 'alice', body: { ...weekly, roomId: 2 } });
++    time.set('2027-01-07T11:00:00+09:00');
++    const res = await call('DELETE', `/reservations/series/${finished.body.seriesId}`, { user: 'alice' });
++    expect(res.status).toBe(204);
++    for (const r of finished.body.reservations) {
++      expect((await call('GET', `/reservations/${r.id}`, { user: 'alice' })).status).toBe(200);
++    }
++  });
++
++  it('returns 404 for an unknown series', async () => {
++    const { call } = setup();
++    const created = await call('POST', '/reservations/recurring', { user: 'alice', body: weekly });
++    expect(created.body.seriesId).toBe(1);
++    for (const id of ['999', 'abc', '1e0', '0x1', '01', '0', '9007199254740993', '-1', '1.0', '+1', '%201']) {
++      const res = await call('DELETE', `/reservations/series/${id}`, { user: 'alice' });
++      expect(res.status, id).toBe(404);
++      expect(res.body.error.code, id).toBe('series_not_found');
++    }
++    for (const r of created.body.reservations) {
++      expect((await call('GET', `/reservations/${r.id}`, { user: 'alice' })).status).toBe(200);
++    }
++  });
++
++  it('does not let someone else cancel a series', async () => {
++    const { call } = setup();
++    const created = await call('POST', '/reservations/recurring', { user: 'alice', body: weekly });
++    const res = await call('DELETE', `/reservations/series/${created.body.seriesId}`, { user: 'bob' });
++    expect(res.status).toBe(403);
++    expect(res.body.error.code).toBe('forbidden');
++    for (const r of created.body.reservations) {
++      expect((await call('GET', `/reservations/${r.id}`, { user: 'alice' })).status).toBe(200);
++    }
++  });
++
++  it('still answers 204 or 403 after every occurrence was cancelled singly', async () => {
++    const { call } = setup();
++    const created = await call('POST', '/reservations/recurring', { user: 'alice', body: weekly });
++    for (const r of created.body.reservations) {
++      expect((await call('DELETE', `/reservations/${r.id}`, { user: 'alice' })).status).toBe(204);
++    }
++    const path = `/reservations/series/${created.body.seriesId}`;
++    expect((await call('DELETE', path, { user: 'bob' })).status).toBe(403);
++    expect((await call('DELETE', path, { user: 'alice' })).status).toBe(204);
++  });
++
++  it('lets one occurrence be changed and keeps it in the series', async () => {
++    const { call } = setup();
++    const created = await call('POST', '/reservations/recurring', { user: 'alice', body: { ...weekly, count: 3 } });
++    const [first, second, third] = created.body.reservations;
++    const patched = await call('PATCH', `/reservations/${second.id}`, {
++      user: 'alice',
++      body: { startAt: '2026-12-25T14:00:00+09:00', endAt: '2026-12-25T15:00:00+09:00' },
++    });
++    expect(patched.status).toBe(200);
++    expect(patched.body).toMatchObject({
++      startAt: '2026-12-25T14:00:00+09:00',
++      endAt: '2026-12-25T15:00:00+09:00',
++      seriesId: created.body.seriesId,
++    });
++    expect((await call('GET', `/reservations/${first.id}`, { user: 'alice' })).body).toEqual(first);
++    expect((await call('GET', `/reservations/${third.id}`, { user: 'alice' })).body).toEqual(third);
++
++    expect((await call('DELETE', `/reservations/series/${created.body.seriesId}`, { user: 'alice' })).status).toBe(204);
++    expect((await call('GET', `/reservations/${second.id}`, { user: 'alice' })).status).toBe(404);
++  });
++
++  it('lets one occurrence be cancelled on its own', async () => {
++    const { call } = setup();
++    const created = await call('POST', '/reservations/recurring', { user: 'alice', body: { ...weekly, count: 3 } });
++    const [first, second, third] = created.body.reservations;
++    expect((await call('DELETE', `/reservations/${second.id}`, { user: 'alice' })).status).toBe(204);
++    expect((await call('GET', `/reservations/${second.id}`, { user: 'alice' })).status).toBe(404);
++    expect((await call('GET', `/reservations/${first.id}`, { user: 'alice' })).body).toEqual(first);
++    expect((await call('GET', `/reservations/${third.id}`, { user: 'alice' })).body).toEqual(third);
++  });
++});
+diff --git a/tests/reservations.test.ts b/tests/reservations.test.ts
+index e287a51..99f1507 100644
+--- a/tests/reservations.test.ts
++++ b/tests/reservations.test.ts
+@@ -47,6 +47,26 @@ describe('POST /reservations', () => {
+     const res = await call('POST', '/reservations', { body: meeting });
+     expect(res.status).toBe(401);
+   });
++
++  it('returns seriesId null for a one-off reservation', async () => {
++    const { call } = setup();
++    const created = await call('POST', '/reservations', { user: 'alice', body: meeting });
++    expect(created.status).toBe(201);
++    expect(created.body.seriesId).toBeNull();
++
++    const got = await call('GET', `/reservations/${created.body.id}`, { user: 'alice' });
++    expect(got.body.seriesId).toBeNull();
++
++    const list = await call('GET', '/reservations', { user: 'alice' });
++    expect(list.body.reservations).toEqual([expect.objectContaining({ id: created.body.id, seriesId: null })]);
++
++    const patched = await call('PATCH', `/reservations/${created.body.id}`, {
++      user: 'alice',
++      body: { title: 'Renamed' },
++    });
++    expect(patched.status).toBe(200);
++    expect(patched.body.seriesId).toBeNull();
++  });
+ });
+ 
+ describe('DELETE /reservations/:id', () => {
+diff --git a/tests/rooms.test.ts b/tests/rooms.test.ts
+index 3ebab51..7121710 100644
+--- a/tests/rooms.test.ts
++++ b/tests/rooms.test.ts
+@@ -24,6 +24,63 @@ describe('GET /rooms/:id/availability', () => {
+     ]);
+   });
+ 
++  it('covers the day from 00:00 to 24:00 Japan time', async () => {
++    const { call } = setup();
++    const res = await call('GET', '/rooms/2/availability?date=2026-12-03', { user: 'bob' });
++    expect(res.status).toBe(200);
++    expect(res.body.busy).toEqual([]);
++    expect(res.body.free).toEqual([{ startAt: '2026-12-03T00:00:00+09:00', endAt: '2026-12-04T00:00:00+09:00' }]);
++  });
++
++  it('shows a reservation before 09:00 on its own day', async () => {
++    const { call } = setup();
++    await call('POST', '/reservations', {
++      user: 'alice',
++      body: { roomId: 2, title: 'Early standup', startAt: '2026-12-03T08:00:00+09:00', endAt: '2026-12-03T08:30:00+09:00' },
++    });
++    const own = await call('GET', '/rooms/2/availability?date=2026-12-03', { user: 'bob' });
++    expect(own.body.busy).toEqual([
++      expect.objectContaining({ title: 'Early standup', startAt: '2026-12-03T08:00:00+09:00', endAt: '2026-12-03T08:30:00+09:00' }),
++    ]);
++    const previous = await call('GET', '/rooms/2/availability?date=2026-12-02', { user: 'bob' });
++    expect(previous.body.busy).toEqual([]);
++  });
++
++  it('shows a reservation that crosses midnight on both days', async () => {
++    const { call } = setup();
++    await call('POST', '/reservations', {
++      user: 'alice',
++      body: { roomId: 2, title: 'Night work', startAt: '2026-12-03T22:00:00+09:00', endAt: '2026-12-04T02:00:00+09:00' },
++    });
++    const first = await call('GET', '/rooms/2/availability?date=2026-12-03', { user: 'bob' });
++    expect(first.body.busy).toEqual([
++      expect.objectContaining({ title: 'Night work', startAt: '2026-12-03T22:00:00+09:00', endAt: '2026-12-04T00:00:00+09:00' }),
++    ]);
++    const second = await call('GET', '/rooms/2/availability?date=2026-12-04', { user: 'bob' });
++    expect(second.body.busy).toEqual([
++      expect.objectContaining({ title: 'Night work', startAt: '2026-12-04T00:00:00+09:00', endAt: '2026-12-04T02:00:00+09:00' }),
++    ]);
++    expect(first.body.free).toEqual([{ startAt: '2026-12-03T00:00:00+09:00', endAt: '2026-12-03T22:00:00+09:00' }]);
++    expect(second.body.free).toEqual([{ startAt: '2026-12-04T02:00:00+09:00', endAt: '2026-12-05T00:00:00+09:00' }]);
++  });
++
++  it('leaves out a reservation that only touches the day', async () => {
++    const { call } = setup();
++    const before = await call('POST', '/reservations', {
++      user: 'alice',
++      body: { roomId: 2, title: 'Before', startAt: '2026-12-02T22:00:00+09:00', endAt: '2026-12-03T00:00:00+09:00' },
++    });
++    expect(before.status).toBe(201);
++    const after = await call('POST', '/reservations', {
++      user: 'alice',
++      body: { roomId: 2, title: 'After', startAt: '2026-12-04T00:00:00+09:00', endAt: '2026-12-04T01:00:00+09:00' },
++    });
++    expect(after.status).toBe(201);
++    const res = await call('GET', '/rooms/2/availability?date=2026-12-03', { user: 'bob' });
++    expect(res.body.busy).toEqual([]);
++    expect(res.body.free).toEqual([{ startAt: '2026-12-03T00:00:00+09:00', endAt: '2026-12-04T00:00:00+09:00' }]);
++  });
++
+   it('rejects a bad date', async () => {
+     const { call } = setup();
+     const res = await call('GET', '/rooms/2/availability?date=2026-13-01', { user: 'bob' });

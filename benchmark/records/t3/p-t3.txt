@@ -1,0 +1,8 @@
+/dev-orchestra:dev-orchestra src/routes/reservations.ts に、入力の検証・権限の確認・SQL・レスポンスの整形が混ざっていて、読みにくくなっています。振る舞いを変えずに、責務ごとに分けてください。
+
+- SQL は src/repositories/reservations.ts に集める（ルーティングに SQL を書かない）
+- 予約の決まり（検証・重なり・権限・始まったかどうか）は、新しく作る service に置く。service は Hono に依存しない
+- ルーティングは、リクエストを読んで service を呼び、結果を返すだけにする
+- API の振る舞い（ステータスコード、エラーのコードとメッセージ、レスポンスの形）は変えない
+- src/app.ts の createApp と、src/db.ts の openDb・seedRooms は、今と同じ名前と引数で使えるようにしておく
+- 今あるテストは、中身を変えずに通ること。分けた service のテストを足してよい

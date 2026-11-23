@@ -1,0 +1,12 @@
+  stage              meas.     input    output     total    billed      cost   tools  tool out
+  architect            1/1         6     6,287         -    20,067   $0.4784       8    14,873
+  implementer          1/1        20     6,628         -    26,123   $0.3318      16    21,906
+  review               1/1        10     1,767         -    19,549   $0.1909       8    18,522
+  review_fixer         1/1        10     1,640         -     8,862   $0.1056       5     8,118
+  ALL                  4/4        46    16,322         -    74,601   $1.1067      37    63,419
+
+Per reviewer and tier:
+  claude-general       1/1        10     1,767         -    19,549   $0.1909       8    18,522
+
+Prompt text this repo composed: 16,539 chars over 4 run(s). That is the part it can shorten.
+`tools` counts every tool call, whatever it was called. `tool out` is what those tools printed back -- not source read: `wc -l` returns 3 characters for a 200-line file and `cat` returns the file. How much of this repository a delegated run actually read is not knowable from here.
